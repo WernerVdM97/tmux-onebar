@@ -151,15 +151,16 @@ ob_rebuild() {
     rd_set 'status-format[1]' "#{?#{&&:$stack,$narrow_c},#[align=right]$m_narrow,}"
   fi
 
-  # options of tiles that are gone: hidden blocks and job stamps
+  # options of tiles that are gone: hidden blocks first, then job stamps. A job still running
+  # checks its @onebar__j_ option after stamping (jb_guard), so it must be gone before the stamp.
   for opt in $OB_OPT_NAMES; do
     case $opt in
-      @onebar__*)
-        case "$RD_SET" in *" $opt "*) ;; *) rd_unset "$opt" ;; esac
-        ;;
-      @onebar_job_*_at)
-        case "$RB_JOB_NAMES" in *" $opt "*) ;; *) rd_unset "$opt" ;; esac
-        ;;
+      @onebar__*) case "$RD_SET" in *" $opt "*) ;; *) rd_unset "$opt" ;; esac ;;
+    esac
+  done
+  for opt in $OB_OPT_NAMES; do
+    case $opt in
+      @onebar_job_*_at) case "$RB_JOB_NAMES" in *" $opt "*) ;; *) rd_unset "$opt" ;; esac ;;
     esac
   done
   rd_flush

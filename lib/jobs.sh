@@ -10,11 +10,17 @@
 # Single quotes: the $ belong to the job's shell. %% survives tmux's strftime pass as a
 # literal %, which keeps the command string identical between draws (a bare %s would become
 # the epoch and every draw a new job). A negative delta (the clock stepped back) runs too.
+# A run already in flight when a rebuild drops the tile would write the stamp back after the
+# rebuild cleared it, so after stamping the job checks that its tile is still registered
+# (@onebar__j_<name>) and otherwise takes the stamp back and skips the job. The rebuild unsets
+# the tile's option before its stamp, so whichever way the two interleave nothing is left.
+# `${m:+x}` tests for empty without quotes or `#`, which tmux would read as format syntax.
 # shellcheck disable=SC2016
 jb_guard() {
-  local name="$1" job="$2" every="$3" stamp
+  local name="$1" job="$2" every="$3" stamp mark
   stamp="@onebar_job_${name}_at"
-  REPLY='#(n=$(date +%%s) && l=$(tmux show -gqv '"$stamp"') && d=$((n - ${l:-0})) && { [ $d -ge '"$every"' ] || [ $d -lt 0 ]; } && tmux set -g '"$stamp"' $n && { '"$job"'; } >/dev/null 2>&1; true)'
+  mark="@onebar__j_${name}"
+  REPLY='#(n=$(date +%%s) && l=$(tmux show -gqv '"$stamp"') && d=$((n - ${l:-0})) && { [ $d -ge '"$every"' ] || [ $d -lt 0 ]; } && tmux set -g '"$stamp"' $n && m=$(tmux show -gqv '"$mark"') && { [ ${m:+x} ] || { tmux set -gu '"$stamp"'; false; }; } && { '"$job"'; } >/dev/null 2>&1; true)'
 }
 
 # Every top-level #(...) in $1, one per line, duplicates dropped. Parentheses are counted the

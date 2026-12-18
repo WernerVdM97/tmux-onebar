@@ -39,9 +39,17 @@ class GuardStringTest(unittest.TestCase):
 
   def test_the_guard_writes_only_its_stamp_and_never_refreshes(self):
     g = self.guard()
-    self.assertEqual(g.count("tmux set"), 1)
+    self.assertEqual(g.count("tmux set"), 2)
     self.assertNotIn("refresh", g)
     self.assertIn("tmux set -g @onebar_job_demo_at $n", g)
+    self.assertIn("tmux set -gu @onebar_job_demo_at;", g)
+
+  def test_a_run_whose_tile_is_gone_takes_its_stamp_back_and_skips_the_job(self):
+    g = self.guard()
+    self.assertIn("m=$(tmux show -gqv @onebar__j_demo)", g)
+    self.assertLess(g.index("tmux set -g @onebar_job_demo_at"), g.index("@onebar__j_demo"))
+    self.assertLess(g.index("@onebar__j_demo"), g.index("{ swd tick; }"))
+    self.assertNotIn("#", g[2:].replace("%%", ""))
 
   def test_the_parentheses_balance_so_tmux_finds_the_end(self):
     g = self.guard()
