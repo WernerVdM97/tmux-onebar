@@ -1,0 +1,4 @@
+# swarmdeck: the agent dashboard. Its tile comes from the tool itself.
+detect=command -v swd
+tile=swd integration onebar
+homepage=https://github.com/WernerVdM97/swarmdeck

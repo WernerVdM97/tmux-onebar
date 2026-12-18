@@ -1,0 +1,10 @@
+# The session: its name and how many sessions there are. Red while the prefix is held.
+# Sessions whose name starts with an underscore (popups, helpers) are not counted.
+tile=1
+rank=100
+side=left
+icon= #[bold]#{n:#{S:#{?#{m:_*,#{session_name}},,x}}}#[nobold]
+color=green
+color.prefix=red
+text=#S
+state=#{?client_prefix,prefix,normal}

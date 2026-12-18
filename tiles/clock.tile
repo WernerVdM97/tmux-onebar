@@ -1,0 +1,10 @@
+# The time, with the date on wide clients. The glyph is a sun by day (06:00 to 18:59) and a
+# moon by night. Set @onebar_clock_side top to move it to the top row.
+tile=1
+rank=95
+side=right
+icon=\xf3\xb0\x96\x99
+icon.night=\xf3\xb0\x96\x94
+color=sky
+text=%H:%M#{?#{e|>=:#{client_width},130}, %a %d %b,}
+state=#([ "$(date +%%H)" -ge 6 ] && [ "$(date +%%H)" -lt 19 ] && echo day || echo night)

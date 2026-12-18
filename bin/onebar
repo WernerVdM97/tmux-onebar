@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# onebar: the command behind tmux-onebar. Subcommands live in lib/.
+
+# Resolve the repo root through symlinks (the installer links this file into ~/.local/bin).
+# readlink -f is missing on old macOS, so follow the links by hand.
+onebar_root() {
+  local src="${BASH_SOURCE[0]}" dir
+  while [ -h "$src" ]; do
+    dir="$(cd "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    case "$src" in /*) ;; *) src="$dir/$src" ;; esac
+  done
+  (cd "$(dirname "$src")/.." && pwd)
+}
+
+usage() {
+  cat <<'USAGE'
+usage: onebar <command>
+
+  rebuild    read every tile and rewrite the bar
+  rows       pick the status row count from the attached clients
+  list       tiles found, where from, and whether they are on
+  doctor     skipped tiles and why, tmux version, palette, foreign jobs
+  --version  print the version
+USAGE
+}
+
+main() {
+  ONEBAR_ROOT="$(onebar_root)"
+  export ONEBAR_ROOT
+  case "${1:-}" in
+    --version | -V)
+      printf 'onebar %s\n' "$(cat "$ONEBAR_ROOT/VERSION")"
+      ;;
+    rebuild)
+      # shellcheck source=../lib/rebuild.sh
+      . "$ONEBAR_ROOT/lib/rebuild.sh"
+      shift
+      ob_rebuild "$@"
+      ;;
+    rows)
+      # shellcheck source=../lib/rows.sh
+      . "$ONEBAR_ROOT/lib/rows.sh"
+      ob_rows
+      ;;
+    list)
+      # shellcheck source=../lib/commands.sh
+      . "$ONEBAR_ROOT/lib/commands.sh"
+      ob_list
+      ;;
+    doctor)
+      # shellcheck source=../lib/commands.sh
+      . "$ONEBAR_ROOT/lib/commands.sh"
+      ob_doctor
+      ;;
+    -h | --help | help | "")
+      usage
+      ;;
+    *)
+      printf 'onebar: unknown command: %s\n' "$1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+}
+
+main "$@"

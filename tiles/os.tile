@@ -1,0 +1,25 @@
+# The host: the distribution glyph and hostname. `onebar rebuild` publishes @onebar_os
+# (lib/os.sh); an unknown system gets the generic Linux glyph.
+tile=1
+rank=90
+side=right
+icon=\xef\x85\xbc
+color=yellow
+text=#H
+state=#{@onebar_os}
+icon.macos=\xef\x85\xb9
+color.macos=indigo
+icon.debian=\xef\x8c\x86
+color.debian=red
+icon.ubuntu=\xef\x8c\x9b
+color.ubuntu=orange
+icon.nixos=\xef\x8c\x93
+color.nixos=sky
+icon.arch=\xef\x8c\x83
+color.arch=cyan
+icon.fedora=\xef\x8c\x8a
+color.fedora=blue
+icon.raspbian=\xef\x8c\x95
+color.raspbian=pink
+icon.alpine=\xef\x8c\x80
+color.alpine=teal
