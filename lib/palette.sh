@@ -3,7 +3,8 @@
 # file on top. bash 3.2: no associative arrays, so values live in OB_C_<catppuccin name> and
 # OB_D_<hue or role name> variables.
 #
-#   pal_load [file]     build the table (file, else $ONEBAR_PALETTE, else @onebar_palette)
+#   pal_load [file]     build the table (file, else $ONEBAR_PALETTE, else @onebar_palette,
+#                       else the current huemax theme)
 #   pal_resolve NAME    sets REPLY to #rrggbb; returns 1 for a name that is not a hue or role
 #
 # Theme-specific names (mauve, nord8) are input only: pal_resolve refuses them, so a tile
@@ -102,6 +103,15 @@ $PAL_PAIRS
 EOF2
 }
 
+# The current huemax theme (github.com/WernerVdM97/hue-maxxing) when it is installed, else
+# empty. A relative XDG_STATE_HOME is invalid by the spec, so it is ignored, as huemax does.
+_pal_huemax() {
+  local state="${XDG_STATE_HOME:-}"
+  case $state in /*) ;; *) state="$HOME/.local/state" ;; esac
+  REPLY="$state/huemax/current/palette.env"
+  [ -r "$REPLY" ] || REPLY=""
+}
+
 pal_load() {
   local file="${1:-}" item
   _pal_clear
@@ -113,6 +123,10 @@ pal_load() {
     # only ask tmux when there is a server to ask (never the default one by accident)
     if [ -z "$file" ] && { [ -n "${TMUX:-}" ] || [ -n "${ONEBAR_SOCKET:-}" ]; }; then
       file="$(ob_opt @onebar_palette)"
+    fi
+    if [ -z "$file" ]; then
+      _pal_huemax
+      file=$REPLY
     fi
   fi
   [ -n "$file" ] || return 0

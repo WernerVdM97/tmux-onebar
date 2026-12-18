@@ -11,7 +11,7 @@ A tmux status bar that hosts other tools instead of competing with them. Install
 - Finds installed integrations by itself ([swarmdeck](https://github.com/WernerVdM97/swarmdeck) today).
 - Responsive: stacks or sheds tiles on narrow clients, down to a phone over SSH.
 - Live toggles, no reload: `tmux set -g @onebar_vitals on`.
-- Square, pixel-flavoured look; colours from your palette.
+- Square, pixel-flavoured look; colours from your palette, or from [hue-maxxing](https://github.com/WernerVdM97/hue-maxxing) when it is installed.
 - Bundled tiles: session, os, clock, server vitals.
 
 ## Install

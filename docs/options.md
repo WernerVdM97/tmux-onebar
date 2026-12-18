@@ -62,11 +62,19 @@ The tab shape: an index block (`on_accent` on the tab's colour), then the icon, 
 
 ## Colour and the palette
 
-Tiles and tabs name colours, never hex: 16 hues (`red coral orange amber yellow lime green teal cyan sky blue indigo purple magenta pink rose`) and 17 roles (`bg_sunk bg surface_1 surface_2 surface_3 border fg fg_dim fg_mute fg_faint on_accent accent ok warn error info muted`). With no configuration they resolve through a built-in Catppuccin Mocha table.
+Tiles and tabs name colours, never hex: 16 hues (`red coral orange amber yellow lime green teal cyan sky blue indigo purple magenta pink rose`) and 17 roles (`bg_sunk bg surface_1 surface_2 surface_3 border fg fg_dim fg_mute fg_faint on_accent accent ok warn error info muted`). With no configuration they come from the current [huemax](https://github.com/WernerVdM97/hue-maxxing) theme, `${XDG_STATE_HOME:-~/.local/state}/huemax/current/palette.env`, and without huemax from a built-in Catppuccin Mocha table.
 
 | Option | Meaning |
 | --- | --- |
-| `@onebar_palette` | path of a palette file (`~` is expanded). The environment variable `ONEBAR_PALETTE` wins over it. |
+| `@onebar_palette` | path of a palette file (`~` is expanded). The environment variable `ONEBAR_PALETTE` wins over it; both win over huemax. |
+
+The bar takes its colours at rebuild, so after `huemax set` it needs `onebar rebuild`. A huemax hook does that on every switch:
+
+```sh
+#!/bin/sh
+# ~/.config/huemax/hooks/theme-set.d/50-onebar (executable)
+tmux run-shell -b '"$ONEBAR_ROOT/bin/onebar" rebuild' 2>/dev/null || true
+```
 
 A palette file has one `name=#rrggbb` per line (`name = "#rrggbb"` also works, as in Omarchy's `colors.toml`), `#` comments, and an optional `mode=dark|light`. Keys can be our hue and role names or Catppuccin names. Unknown keys are ignored (`onebar doctor` lists them); a file that cannot be read falls back to the built-in table, and doctor says so. A missing hue or role keeps its built-in value.
 

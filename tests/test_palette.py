@@ -183,6 +183,30 @@ class FileTest(unittest.TestCase):
     path = self.file("red=#010101\n")
     self.assertEqual(pal("pal_load '%s'; echo $PAL_SOURCE" % path)[1], path + "\n")
 
+  def huemax(self, state, text):
+    """A current huemax theme under `state`, laid out as huemax set leaves it."""
+    folder = os.path.join(state, "huemax", "themes", "t")
+    os.makedirs(folder)
+    with open(os.path.join(folder, "palette.env"), "w") as f:
+      f.write(text)
+    os.symlink(os.path.join("themes", "t"), os.path.join(state, "huemax", "current"))
+    return os.path.join(state, "huemax", "current", "palette.env")
+
+  def test_the_current_huemax_theme_is_the_default(self):
+    path = self.huemax(self.dir, "mode=dark\nred=#030303\n")
+    rc, out, err = pal("pal_load; pal_resolve red; echo $REPLY; echo $PAL_SOURCE", env={"XDG_STATE_HOME": self.dir})
+    self.assertEqual(out, "#030303\n%s\n" % path)
+
+  def test_a_relative_xdg_state_home_still_finds_huemax(self):
+    self.huemax(os.path.join(self.dir, ".local", "state"), "red=#030303\n")
+    t = table(env={"HOME": self.dir, "XDG_STATE_HOME": "relative"})
+    self.assertEqual(t["red"], "#030303")
+
+  def test_the_environment_beats_huemax(self):
+    self.huemax(self.dir, "red=#030303\n")
+    t = table(env={"XDG_STATE_HOME": self.dir, "ONEBAR_PALETTE": self.file("red=#050505\n")})
+    self.assertEqual(t["red"], "#050505")
+
 
 class TmuxOptionTest(h.ServerBase):
   load = False
@@ -198,6 +222,13 @@ class TmuxOptionTest(h.ServerBase):
     h.tmux("set", "-g", "@onebar_palette", a)
     self.env["ONEBAR_PALETTE"] = b
     self.assertEqual(self.script("pal_load; pal_resolve red; echo $REPLY")[1], "#0d0e0f\n")
+
+  def test_the_option_beats_huemax(self):
+    self.write(".local/state/huemax/themes/t/palette.env", "red=#030303\n")
+    os.symlink(os.path.join("themes", "t"), os.path.join(self.env["XDG_STATE_HOME"], "huemax", "current"))
+    self.assertEqual(self.script("pal_load; pal_resolve red; echo $REPLY")[1], "#030303\n")
+    h.tmux("set", "-g", "@onebar_palette", self.write("p.env", "red=#0a0b0c\n"))
+    self.assertEqual(self.script("pal_load; pal_resolve red; echo $REPLY")[1], "#0a0b0c\n")
 
   def test_a_tilde_path_expands(self):
     self.write("p.env", "red=#0a0b0c\n")
