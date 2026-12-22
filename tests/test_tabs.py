@@ -430,10 +430,7 @@ class BindingTest(TabBase):
                      before)
 
 
-SWD_SRC = os.path.join(h.REAL_HOME, "projects", "swarmdeck", "src")
-
-
-@unittest.skipUnless(os.path.isdir(SWD_SRC), "swarmdeck checkout not present")
+@h.needs_swarmdeck
 class SwarmdeckTabsTest(TabBase):
   def swd_values(self, state="waiting"):
     code = (
@@ -443,7 +440,7 @@ class SwarmdeckTabsTest(TabBase):
       "     'pane': '%%1', 'window': '@1'}\n"
       "r2 = dict(r, id='b', pane='%%2')\n"
       "print(json.dumps(render_tmux.onebar_tab([r, r2])))\n" % state)
-    env = dict(os.environ, PYTHONPATH=SWD_SRC, HOME=self.home)
+    env = dict(os.environ, PYTHONPATH=os.path.join(h.SWARMDECK, "src"), HOME=self.home)
     p = subprocess.run([sys.executable, "-c", code], env=env, stdout=subprocess.PIPE,
                        stderr=subprocess.PIPE, universal_newlines=True, timeout=30)
     self.assertEqual(p.returncode, 0, p.stderr)

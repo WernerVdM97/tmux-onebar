@@ -328,12 +328,10 @@ class ForeignJobTest(JobBase):
     self.build(62)
     self.assertTrue(h.wait_for(lambda: self.ran("continuum.log")), "foreign job never ran")
 
-  SWARMDECK = os.path.join(h.REAL_HOME, "projects", "swarmdeck", "swarmdeck.tmux")
-
-  @unittest.skipUnless(os.path.exists(SWARMDECK), "swarmdeck checkout not present")
+  @h.needs_swarmdeck
   def test_the_real_swarmdeck_fallback_tick_survives_onebar_loading_after_it(self):
     self.stub("swd", "exit 0")
-    rc, out, err = h.tmux("run-shell", self.SWARMDECK)
+    rc, out, err = h.tmux("run-shell", os.path.join(h.SWARMDECK, "swarmdeck.tmux"))
     self.assertEqual(rc, 0, err)
     before = self.opt("status-right")
     if "#(" not in before:

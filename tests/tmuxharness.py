@@ -10,7 +10,6 @@ import atexit
 import fcntl
 import os
 import pty
-import pwd
 import re
 import shutil
 import signal
@@ -26,8 +25,18 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLUGIN = os.path.join(ROOT, "onebar.tmux")
 ONEBAR = os.path.join(ROOT, "bin", "onebar")
-# the suite runs with a temporary HOME; this is the real one, for reading sibling checkouts only
-REAL_HOME = pwd.getpwuid(os.getuid()).pw_dir
+
+
+def _sibling(name, marker):
+  """Another repo's checkout next to this one, or None: a plain clone, or `main/` in a repo folder."""
+  for rel in (("..", name), ("..", "..", name, "main")):
+    path = os.path.normpath(os.path.join(ROOT, *rel))
+    if os.path.exists(os.path.join(path, marker)):
+      return path
+
+
+SWARMDECK = _sibling("swarmdeck", "swarmdeck.tmux")
+needs_swarmdeck = unittest.skipUnless(SWARMDECK, "no swarmdeck checkout next to this one")
 HAVE_TMUX = shutil.which("tmux") is not None
 # tmux prints non-ASCII as \uXXXX escapes unless the locale is UTF-8
 UTF8_LOCALE = "en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8"

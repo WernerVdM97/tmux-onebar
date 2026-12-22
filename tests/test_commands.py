@@ -11,7 +11,6 @@ from tests import tmuxharness as h
 from tests.test_render import RenderBase
 
 BASH = "/bin/bash"
-REAL_SWD = os.path.join(h.REAL_HOME, "projects", "swarmdeck", "bin", "swd")
 SWD_TILE = "tile=1\nrank=40\nicon=S\ncolor=accent\ntext=swd-text\njob=swd tick\nevery=10\n"
 
 
@@ -197,8 +196,11 @@ class RegistryTest(RegistryBase):
     self.assertEqual(self.opt("@onebar__j_swd"), "")
 
 
-@unittest.skipUnless(os.path.exists(REAL_SWD), "swarmdeck checkout not present")
+@h.needs_swarmdeck
 class RealSwarmdeckTest(RegistryBase):
+  def swd(self):
+    return os.path.join(h.SWARMDECK, "bin", "swd")
+
   def swd_env(self):
     env = dict(os.environ, HOME=self.home, SWD_STATE_DIR=os.path.join(self.home, "swdstate"),
                PATH=os.path.dirname(sys.executable) + os.pathsep + "/usr/bin:/bin")
@@ -209,7 +211,7 @@ class RealSwarmdeckTest(RegistryBase):
     return env
 
   def test_the_real_tile_parses_and_validates(self):
-    p = subprocess.run([REAL_SWD, "integration", "onebar"], env=self.swd_env(),
+    p = subprocess.run([self.swd(), "integration", "onebar"], env=self.swd_env(),
                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                        universal_newlines=True, timeout=30)
     self.assertEqual(p.returncode, 0, p.stderr)
@@ -227,7 +229,7 @@ class RealSwarmdeckTest(RegistryBase):
     self.assertIn("waiting", states.split())
 
   def test_the_real_tile_through_discovery_and_the_renderer(self):
-    self.stub("swd", 'exec "%s" "$@"' % REAL_SWD)
+    self.stub("swd", 'exec "%s" "$@"' % self.swd())
     self.build()
     self.assertEqual(rows(self.onebar("list")[1])["swd"], ("registry", "on"))
     self.assertEqual(self.onebar("doctor")[0], 0, self.onebar("doctor")[1])
