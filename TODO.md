@@ -19,7 +19,7 @@ None open.
 
 ## Release and channels
 
-- [ ] Fast-forward `main` from `dev` and publish `v0.1.1` with a GitHub release (the installers read `releases/latest`, then the first tag). Your push and your call
+- [x] Fast-forward `main` from `dev` and publish `v0.1.1` with a GitHub release (the installers read `releases/latest`, then the first tag). Your push and your call
 
 ## Palette and theme (phase 5)
 
