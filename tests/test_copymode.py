@@ -142,8 +142,14 @@ class LeavingTest(CopyModeBase):
     self.assertBack()
 
   def test_a_yank(self):
+    # tmux picks vi or emacs keys from $EDITOR
+    h.tmux("set", "-gw", "mode-keys", "vi")
+    self.addCleanup(h.tmux, "set", "-gwu", "mode-keys")
     self.start()
-    self.client.key("Space", "h", "y")
+    # Apart: keys that arrive together count as a paste (assume-paste-time)
+    for key in ("Space", "h", "Enter"):
+      self.client.key(key)
+      time.sleep(0.1)
     self.assertBack()
 
   def test_the_mouse_wheel(self):
