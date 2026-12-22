@@ -88,13 +88,7 @@ Tiles and tabs name colours, never hex: 16 hues (`red coral orange amber yellow 
 | --- | --- |
 | `@onebar_palette` | path of a palette file (`~` is expanded). The environment variable `ONEBAR_PALETTE` wins over it; both win over huemax. |
 
-The bar takes its colours at rebuild, so after `huemax set` it needs `onebar rebuild`. A huemax hook does that on every switch:
-
-```sh
-#!/bin/sh
-# ~/.config/huemax/hooks/theme-set.d/50-onebar (executable)
-tmux run-shell -b '"$ONEBAR_ROOT/bin/onebar" rebuild' 2>/dev/null || true
-```
+The bar takes its colours at rebuild. `huemax set` runs `onebar rebuild` itself, so it needs no hook; delete the `50-onebar` hook if you added one. After editing a palette file by hand, run `onebar rebuild`.
 
 A palette file has one `name=#rrggbb` per line (`name = "#rrggbb"` also works, as in Omarchy's `colors.toml`), `#` comments, and an optional `mode=dark|light`. Keys can be our hue and role names or Catppuccin names. Unknown keys are ignored (`onebar doctor` lists them); a file that cannot be read falls back to the built-in table, and doctor says so. A missing hue or role keeps its built-in value.
 
