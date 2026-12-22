@@ -53,7 +53,7 @@ class DocsTest(unittest.TestCase):
       with open(p) as f:
         docs += f.read()
     for opt in ("@onebar_wrap", "@onebar_narrow_cols", "@onebar_icons", "@onebar_copy_mute",
-                "@onebar_palette", "@onebar_tab_icon", "@onebar_tab_icon_plain", "@onebar_tab_text",
+                "@onebar_prompt_bar", "@onebar_palette", "@onebar_tab_icon", "@onebar_tab_icon_plain", "@onebar_tab_text",
                 "@onebar_tab_note", "@onebar_tab_narrow_cols", "@onebar_vitals", "@onebar_clock_side",
                 "@onebar_version", "ONEBAR_PALETTE"):
       self.assertIn(opt, docs, opt)

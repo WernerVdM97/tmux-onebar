@@ -5,6 +5,7 @@
 . "$ONEBAR_ROOT/lib/jobs.sh"
 . "$ONEBAR_ROOT/lib/tabs.sh"
 . "$ONEBAR_ROOT/lib/mute.sh"
+. "$ONEBAR_ROOT/lib/prompt.sh"
 . "$ONEBAR_ROOT/lib/rows.sh"
 . "$ONEBAR_ROOT/lib/os.sh"
 
@@ -146,6 +147,7 @@ ob_rebuild() {
   if mu_rename "$(ob_opt automatic-rename-format)"; then
     rd_set automatic-rename-format "$REPLY"
   fi
+  pr_rebuild
   if [ "$has_top" = 1 ]; then
     # The top row exists while a top tile shows (ob_rows sets `status` to 2 then); `status` is
     # read back here so a stale row count never leaves the bar undrawn.

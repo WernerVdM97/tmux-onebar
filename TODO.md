@@ -19,6 +19,12 @@ Strike through or tick items rather than renumbering.
   - fix: the whole bar follows the current window's active pane, and only copy and view mode count (`MU_COND` in `lib/mute.sh`). Escape, `q`, a yank and the mouse wheel already ended it correctly, so there is no polling and no new binding
   - copy mode opened over view mode (command output) needs Escape twice, because the pane is still in view mode after the first
   - tests: `LeavingTest` and `ScopeTest` in `tests/test_copymode.py`
+- [x] The bar looks broken while tmux's command prompt is open. Reported and fixed 22 Dec 2026, reproduced with a real client
+  - cause: the dotfiles' `message-style` has `align=centre` and no `fill`. Since tmux 3.7 that centres the `:`, starts the typed text at the left and leaves the tabs showing around both
+  - fix: a prompt row of onebar's own (`lib/prompt.sh`): a `purple` block with an icon and `cmd` or the prompt's label, `warn` for a confirmation, `info` for a message, then the input on `surface_1` over the whole row. `@onebar_prompt_bar off` turns it off
+  - tmux 3.2 to 3.6 have no `message-format`, so there it is a plain filled row
+  - a `message-style` the user set is kept, so the dotfiles need `set -gu message-style` and `set -gu message-command-style` in place of their two `set -gF` lines before it shows
+  - tests: `tests/test_prompt.py`
 
 ## srv mode
 

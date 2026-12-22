@@ -10,6 +10,7 @@ All options are tmux user options (`set -g @onebar_...`). Anything under `@oneba
 | `@onebar_narrow_cols` | `80` | the narrow threshold in columns. Live. |
 | `@onebar_icons` | `nerd` | `plain` shows every tile's `plain` word instead of its glyph (at rebuild), and tabs use `@onebar_tab_icon_plain` (live). |
 | `@onebar_copy_mute` | `on` | `off` keeps the bar's colours in copy mode. Live. |
+| `@onebar_prompt_bar` | `on` | `off` gives tmux's own command prompt and messages back, see [Prompts and messages](#prompts-and-messages). At rebuild. |
 | `@onebar_strip_bg` | `bg_sunk` | the colour of the strip: the status background, the top row and the active tab body. A role, a hue or `#rrggbb`. At rebuild. |
 | `@onebar_text_bg` | `surface_1` | the colour behind every text block, tab bodies included. A role, a hue or `#rrggbb`. At rebuild. |
 | `@onebar_tab_bg` | `@onebar_text_bg` | the inactive tab body, when it should differ from the text blocks. At rebuild. |
@@ -31,6 +32,23 @@ Each client lays its own formats out, so a phone and a desktop attached to one s
 While the current window's active pane is in copy or view mode, the whole bar turns to an accent background with `on_accent` text and no tile colours. Only the colours change: every tile and tab stays in its columns. It is generated from the live formats, so a tile needs no plain-text twin, and nothing is swapped when you enter or leave. The current tab stays bold. A window left in copy mode does not mute the bar while you are in another one, and a picker (`choose-tree`) or the clock never does.
 
 tmux's default `automatic-rename-format` renames a window to `[tmux]` in any mode, which would resize its tab. onebar drops that part, only while the option is still tmux's default; a value you set yourself is kept.
+
+## Prompts and messages
+
+While tmux asks for something, its row becomes a block that names the mode, then the input on `surface_1` over the whole width. With two status rows the other one stays as it is (`message-line` picks the row and is left alone).
+
+| Block | Colour | When |
+| --- | --- | --- |
+| `cmd` | `purple` | the command prompt (`prefix :`) |
+| the prompt's own label | `purple` | every other prompt: `rename-window`, `search down`, `command-prompt -p "Join into window:"` |
+| `confirm` | `warn` | a yes or no question: `confirm-before`, and killing something from a picker |
+| an icon, `msg` in plain | `info` | `display-message` |
+
+Plain mode (`@onebar_icons plain`, or a client under `@onebar_tab_narrow_cols`) drops the icons and keeps the words. With `status-keys vi`, Escape hollows the block out and dims the input while keys are commands rather than text.
+
+The block needs tmux 3.7, the first with `message-format`. Older versions draw a prompt in one style, so there the row is `surface_1` with `purple` text and tmux's own label. tmux 3.8 draws copy-mode searches and picker prompts inside the pane; they look the same there.
+
+onebar sets `message-style`, `message-command-style` and `message-format` only while all three are tmux's defaults or its own. Set one yourself and all three are yours. To hand them back, remove your line, and since a running server keeps the old value, also run `set -gu message-style` (or put that in your `.tmux.conf`), then rebuild. A `message-style` with `align=centre` and no `fill`, as the Catppuccin plugin sets it, breaks the prompt on tmux 3.7: the label is centred, the typed text starts at the left, and the tabs show around both.
 
 ## Tiles
 
@@ -88,7 +106,7 @@ Catppuccin has a colour called `sky`, but our `sky` hue is Catppuccin's sapphire
 
 ## Tmux options onebar owns
 
-`status-left`, `status-right`, `status-style`, `status-format[0]`, `status-format[1]`, `window-status-format`, `window-status-current-format`, `window-status-bell-style`, `window-status-activity-style` and each session's `status`. `status-left-length` and `status-right-length` are raised to 100 and 200 only while they are still tmux's defaults (10 and 40), and `automatic-rename-format` is changed only from its default (see [Copy mode](#copy-mode)). `window-status-separator` and the tab click bindings are left alone. A `#(...)` that onebar did not write is kept in `status-right`.
+`status-left`, `status-right`, `status-style`, `status-format[0]`, `status-format[1]`, `window-status-format`, `window-status-current-format`, `window-status-bell-style`, `window-status-activity-style` and each session's `status`. `status-left-length` and `status-right-length` are raised to 100 and 200 only while they are still tmux's defaults (10 and 40), `automatic-rename-format` is changed only from its default (see [Copy mode](#copy-mode)), and so are `message-style`, `message-command-style` and `message-format` (see [Prompts and messages](#prompts-and-messages)). `window-status-separator` and the tab click bindings are left alone. A `#(...)` that onebar did not write is kept in `status-right`.
 
 ## Environment
 
