@@ -85,7 +85,7 @@ onebar writes one guarded `#()` per tile into `status-right`. A `#()` is rerun o
 | Tile | Side | Shows |
 | --- | --- | --- |
 | `session` | left | the session name and how many sessions there are (names starting with `_` are not counted). Red while the prefix is held. |
-| `os` | right | the distribution glyph and hostname. Detection is `@onebar_os`, published at each rebuild. |
+| `os` | right | the distribution glyph and hostname. Detection is `@onebar_os_id`, published at each rebuild. |
 | `clock` | right | the time (and the date from 130 columns), a sun glyph by day and a moon by night |
 | `vitals` | top | cpu and load, memory, disk, throughput, latency and failed units. Off by default: `set -g @onebar_vitals on`. `bin/vitals` publishes the strip from the tile's job. |
 

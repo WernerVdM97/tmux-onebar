@@ -316,6 +316,8 @@ publish() {
   tmux show -g >/dev/null 2>&1 || return 0
   local full mid min
   full=$(build full); mid=$(build mid); min=$(build min)
+  # the bar goes through strftime, where macOS drops a lone %
+  full=${full//\%/%%}; mid=${mid//\%/%%}; min=${min//\%/%%}
   tmux set -g @onebar_vitals_full "$full" ';' \
         set -g @onebar_vitals_mid "$mid" ';' \
         set -g @onebar_vitals_min "$min" >/dev/null 2>&1 || return 0

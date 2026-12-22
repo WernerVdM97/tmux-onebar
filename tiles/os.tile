@@ -1,4 +1,4 @@
-# The host: the distribution glyph and hostname. `onebar rebuild` publishes @onebar_os
+# The host: the distribution glyph and hostname. `onebar rebuild` publishes @onebar_os_id
 # (lib/os.sh); an unknown system gets the generic Linux glyph.
 tile=1
 rank=90
@@ -6,7 +6,7 @@ side=right
 icon=\xef\x85\xbc
 color=yellow
 text=#H
-state=#{@onebar_os}
+state=#{@onebar_os_id}
 icon.macos=\xef\x85\xb9
 color.macos=indigo
 icon.debian=\xef\x8c\x86

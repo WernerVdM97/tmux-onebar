@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Publishes @onebar_os for the `os` tile. Detection follows the prompt's os_icon segment:
+# Publishes @onebar_os_id for the `os` tile (@onebar_os is its on/off switch). Detection follows the prompt's os_icon segment:
 # Darwin, else the ID in /etc/os-release, with Raspberry Pi OS told apart from Debian.
 
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -22,5 +22,5 @@ ob_os_id() {
 
 ob_os_publish() {
   ob_os_id
-  ob_tmux set -g @onebar_os "$REPLY"
+  ob_tmux set -g @onebar_os_id "$REPLY"
 }

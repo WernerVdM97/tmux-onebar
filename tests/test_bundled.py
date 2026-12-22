@@ -57,7 +57,7 @@ class SessionTest(BundledBase):
 class OsTest(BundledBase):
   def test_the_os_is_published_and_the_tile_shows_the_host(self):
     self.build()
-    os_id = self.opt("@onebar_os")
+    os_id = self.opt("@onebar_os_id")
     self.assertIn(os_id, "macos debian ubuntu nixos arch fedora raspbian alpine other".split())
     expected = "macos" if os.uname().sysname == "Darwin" else None
     if expected:
@@ -66,6 +66,15 @@ class OsTest(BundledBase):
     host = h.tmux("display", "-p", "#H")[1].strip()
     self.assertIn(" %s " % host, self.right())
 
+  def test_turning_it_off_survives_a_rebuild(self):
+    h.tmux("set", "-g", "@onebar_os", "off")
+    self.build()
+    host = h.tmux("display", "-p", "#H")[1].strip()
+    self.assertNotIn(host, self.right())
+    self.rebuild()
+    self.assertNotIn(host, self.right())
+    self.assertEqual(self.opt("@onebar_os"), "off")
+
   def test_every_state_has_a_glyph_and_a_colour(self):
     self.build()
     for st in "macos debian ubuntu nixos arch fedora raspbian alpine".split():
@@ -73,7 +82,7 @@ class OsTest(BundledBase):
 
   def test_an_unknown_system_gets_the_generic_glyph(self):
     self.build()
-    h.tmux("set", "-g", "@onebar_os", "other")
+    h.tmux("set", "-g", "@onebar_os_id", "other")
     self.assertIn("", self.expand("#{E:@onebar_right}"))
 
 
@@ -146,6 +155,23 @@ class VitalsTest(BundledBase):
     self.assertIn('"$ONEBAR_ROOT/bin/vitals" --tick', self.opt("@onebar__j_vitals"))
 
 
+class VitalsDrawnTest(BundledBase):
+  viewer = h.Screen
+
+  def test_a_percentage_keeps_its_sign_on_screen(self):
+    # the bar goes through strftime, and macOS drops a lone % there; the disk reads on any system
+    h.tmux("set-environment", "-g", "ONEBAR_VITALS_PING_HOST", "127.0.0.1")
+    h.tmux("set", "-g", "@onebar_vitals", "on")
+    self.build(130)
+    def top():
+      return self.client.lines(2)[0]
+    drawn = r"\b\d+%(?!%)"
+    self.assertTrue(h.wait_for(lambda: re.search(drawn, top()), timeout=15), top())
+    h.tmux("copy-mode", "-t", self.pane("w0"))
+    time.sleep(.5)
+    self.assertRegex(top(), drawn)
+
+
 class VitalsScriptTest(unittest.TestCase):
   def run_vitals(self, *args):
     import tempfile, shutil
@@ -165,6 +191,11 @@ class VitalsScriptTest(unittest.TestCase):
       self.assertEqual((p.returncode, p.stderr), (0, ""), tier)
       self.assertIn("#[fg=#", p.stdout)
       self.assertNotIn("bg=", p.stdout)
+
+  def test_the_printed_strip_has_single_percent_signs(self):
+    out = self.run_vitals("--tier", "full").stdout
+    self.assertRegex(out, r"\d%")
+    self.assertNotIn("%%", out)
 
   def test_the_tiers_shed_in_order(self):
     sizes = [len(self.run_vitals("--tier", t).stdout) for t in ("min", "mid", "full")]
