@@ -31,7 +31,7 @@ Each client lays its own formats out, so a phone and a desktop attached to one s
 
 While the current window's active pane is in copy or view mode, the whole bar turns to an accent background with `on_accent` text and no tile colours. Only the colours change: every tile and tab stays in its columns. It is generated from the live formats, so a tile needs no plain-text twin, and nothing is swapped when you enter or leave. The current tab stays bold. A window left in copy mode does not mute the bar while you are in another one, and a picker (`choose-tree`) or the clock never does.
 
-tmux's default `automatic-rename-format` renames a window to `[tmux]` in any mode, which would resize its tab. onebar drops that part, only while the option is still tmux's default; a value you set yourself is kept.
+tmux names an automatic window after the pane you focus, and `[tmux]` in any mode, so its tab would keep changing. onebar sets `automatic-rename-format` to follow the window's first pane instead, only while the option is still tmux's default; a value you set yourself is kept. `rename-window` still pins a name for good.
 
 ## Prompts and messages
 

@@ -34,7 +34,7 @@ Strike through or tick items rather than renumbering.
 
 ## Tabs
 
-- [ ] Stop the tab name changing with the focused pane. The dotfiles set `@onebar_tab_name` from `@cc_title` or `#W` in their `.tmux.conf`; decide whether the fix is onebar's (a title that is pinned until the window is renamed) or the dotfiles'
+- [x] Stop the tab name changing with the focused pane. The dotfiles set `@onebar_tab_name` from `@cc_title` or `#W` in their `.tmux.conf`; decide whether the fix is onebar's (a title that is pinned until the window is renamed) or the dotfiles'. Done 22 Dec 2026: an automatic name follows the window's first pane (`mu_rename` in `lib/mute.sh`), and the dotfiles find the Claude title in any pane of the window
 
 ## swarmdeck integration
 

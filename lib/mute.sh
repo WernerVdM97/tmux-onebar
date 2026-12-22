@@ -25,9 +25,14 @@ mu_wrap() {
   REPLY="#{?$MU_COND,$pre#{s/#\\[[^]]*\\]//:$src}$post,$src}"
 }
 
-# tmux's default renames an automatic window to `[tmux]` in any mode, which resizes its tab.
-# REPLY = the same format without that; fails when $1 is not the default, so a user's own is kept.
+# tmux names an automatic window after its focused pane, and `[tmux]` in any mode, so its tab
+# resizes when either changes. REPLY = a format that follows the window's first pane instead; fails
+# when $1 is neither tmux's default nor an older onebar's value, so a user's own is kept.
 mu_rename() {
-  [ "$1" = '#{?pane_in_mode,[tmux],#{pane_current_command}}#{?pane_dead,[dead],}' ] || return 1
-  REPLY='#{pane_current_command}#{?pane_dead,[dead],}'
+  case $1 in
+    '#{?pane_in_mode,[tmux],#{pane_current_command}}#{?pane_dead,[dead],}') ;;
+    '#{pane_current_command}#{?pane_dead,[dead],}') ;;
+    *) return 1 ;;
+  esac
+  REPLY='#{P:#{?#{==:#{pane_index},#{pane-base-index}},#{pane_current_command}#{?pane_dead,[dead],},}}'
 }

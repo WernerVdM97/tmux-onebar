@@ -7,6 +7,9 @@ from tests import tmuxharness as h
 from tests.test_render import ACCENT, BG, FG, ON, RenderBase
 
 DEFAULT_RENAME = "#{?pane_in_mode,[tmux],#{pane_current_command}}#{?pane_dead,[dead],}"
+OLDER_RENAME = "#{pane_current_command}#{?pane_dead,[dead],}"
+RENAME = ("#{P:#{?#{==:#{pane_index},#{pane-base-index}},"
+          "#{pane_current_command}#{?pane_dead,[dead],},}}")
 # tmux renames an automatic window at most twice a second
 SETTLE = 0.8
 
@@ -208,13 +211,31 @@ class ScopeTest(CopyModeBase):
 
 
 class RenameTest(RenderBase):
-  def test_tmuxs_default_loses_its_copy_mode_name(self):
+  def test_tmuxs_default_is_replaced(self):
     self.assertEqual(self.opt("automatic-rename-format"), DEFAULT_RENAME)
     self.build()
-    want = "#{pane_current_command}#{?pane_dead,[dead],}"
-    self.assertEqual(self.opt("automatic-rename-format"), want)
+    self.assertEqual(self.opt("automatic-rename-format"), RENAME)
     self.rebuild()
-    self.assertEqual(self.opt("automatic-rename-format"), want)
+    self.assertEqual(self.opt("automatic-rename-format"), RENAME)
+
+  def test_an_older_onebars_value_is_replaced(self):
+    h.tmux("set", "-g", "automatic-rename-format", OLDER_RENAME)
+    self.build()
+    self.assertEqual(self.opt("automatic-rename-format"), RENAME)
+
+  def test_the_name_follows_the_first_pane_not_the_focused_one(self):
+    self.build()
+    for base in ("0", "1"):
+      h.tmux("set", "-g", "pane-base-index", base)
+      # both panes print: tmux only looks at a name again when the focused pane does
+      win = h.tmux("new-window", "-P", "-F", "#{window_id}", "-t", "t:",
+                   "exec perl -e '$|=1; while (1) {print qq(x\\n); select undef, undef, undef, 0.3}'")[1].strip()
+      name = lambda: h.tmux("display", "-p", "-t", win, "#W")[1].strip()
+      self.assertTrue(h.wait_for(lambda: name() == "perl"), name())
+      h.tmux("split-window", "-t", win, "while sleep 0.3; do echo x; done")
+      self.assertNotEqual(h.tmux("display", "-p", "-t", win, "#{pane_current_command}")[1].strip(), "perl")
+      time.sleep(1.2)  # tmux renames at most twice a second
+      self.assertEqual(name(), "perl")
 
   def test_a_value_the_user_set_is_kept(self):
     for value in ("#{pane_current_path}", "x" + DEFAULT_RENAME):
