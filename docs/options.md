@@ -28,7 +28,9 @@ Each client lays its own formats out, so a phone and a desktop attached to one s
 
 ## Copy mode
 
-In a pane's copy mode (or any mode) the whole bar turns to an accent background with `on_accent` text and no tile colours. It is generated from the live formats, so a tile needs no plain-text twin, and nothing is swapped when you enter or leave. The current tab stays bold. Muting is per pane: only the client looking at a pane in a mode sees it.
+While the current window's active pane is in copy or view mode, the whole bar turns to an accent background with `on_accent` text and no tile colours. Only the colours change: every tile and tab stays in its columns. It is generated from the live formats, so a tile needs no plain-text twin, and nothing is swapped when you enter or leave. The current tab stays bold. A window left in copy mode does not mute the bar while you are in another one, and a picker (`choose-tree`) or the clock never does.
+
+tmux's default `automatic-rename-format` renames a window to `[tmux]` in any mode, which would resize its tab. onebar drops that part, only while the option is still tmux's default; a value you set yourself is kept.
 
 ## Tiles
 
@@ -58,7 +60,7 @@ Each option falls back on its own. None set gives the index block and the window
 | --- | --- | --- |
 | `@onebar_tab_narrow_cols` | `63` | below this client width tabs use `@onebar_tab_icon_plain` (none when unset, never a Nerd Font glyph) |
 
-The tab shape: an index block (`on_accent` on the tab's colour), then the icon, title and note. The current tab is `accent` and bold; the others are `fg_mute`. Clicking the session block opens the session picker (`MouseDown1StatusLeft` is bound to `choose-tree -Zs`). Clicks on tabs stay tmux's own.
+The tab shape: an index block (`on_accent` on the tab's colour), then the icon, title and note. The current tab is `accent` and bold; the others are `fg_mute`. A window that rang the bell is drawn reversed until you visit it: each colour becomes a block with one space on both sides, so the tab grows by a cell for each icon and for the note. Activity alone is not marked. Clicking the session block opens the session picker (`MouseDown1StatusLeft` is bound to `choose-tree -Zs`). Clicks on tabs stay tmux's own.
 
 ## Colour and the palette
 
@@ -86,7 +88,7 @@ Catppuccin has a colour called `sky`, but our `sky` hue is Catppuccin's sapphire
 
 ## Tmux options onebar owns
 
-`status-left`, `status-right`, `status-style`, `status-format[0]`, `status-format[1]`, `window-status-format`, `window-status-current-format` and each session's `status`. `status-left-length` and `status-right-length` are raised to 100 and 200 only while they are still tmux's defaults (10 and 40). `window-status-separator` and the tab click bindings are left alone. A `#(...)` that onebar did not write is kept in `status-right`.
+`status-left`, `status-right`, `status-style`, `status-format[0]`, `status-format[1]`, `window-status-format`, `window-status-current-format`, `window-status-bell-style`, `window-status-activity-style` and each session's `status`. `status-left-length` and `status-right-length` are raised to 100 and 200 only while they are still tmux's defaults (10 and 40), and `automatic-rename-format` is changed only from its default (see [Copy mode](#copy-mode)). `window-status-separator` and the tab click bindings are left alone. A `#(...)` that onebar did not write is kept in `status-right`.
 
 ## Environment
 

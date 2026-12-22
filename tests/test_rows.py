@@ -257,7 +257,7 @@ class MuteTest(RowsBase):
     self.build(100)
     self.pane_w1 = self.pane("w1")
 
-  def mode(self, on, win="w1"):
+  def mode(self, on, win="w0"):
     if on:
       h.tmux("copy-mode", "-t", self.pane(win))
     else:
@@ -279,8 +279,8 @@ class MuteTest(RowsBase):
       out = self.expand("#{E:%s}" % fmt)
       self.assertEqual(out.count("#["), 1, (fmt, out))
       self.assertTrue(out.startswith("#[fg=%s]" % ON), out)
-    self.assertEqual(self.expand("#{E:status-right}"), "#[fg=%s]  hello " % ON)
-    self.assertEqual(self.expand("#{E:status-left}"), "#[fg=%s] L sess " % ON)
+    self.assertEqual(self.expand("#{E:status-right}"), "#[fg=%s]    hello " % ON)
+    self.assertEqual(self.expand("#{E:status-left}"), "#[fg=%s] L  sess  " % ON)
 
   def test_the_top_strip_is_muted_too(self):
     self.tile("v", "side=top\nicon=T\ncolor=blue\ntext=vit\n")
@@ -288,14 +288,14 @@ class MuteTest(RowsBase):
     self.mode(True)
     self.width(100)
     row0 = self.expand(self.opt("status-format[0]"))
-    self.assertIn("T vit", row0)
+    self.assertIn("T  vit", row0)
     self.assertNotIn("bg=", row0)
 
   def test_tabs_are_muted_and_the_current_one_stays_bold(self):
     self.mode(True)
     w1 = self.expand("#{E:window-status-format}")
     cur = self.expand("#{E:window-status-current-format}")
-    self.assertEqual(w1, "#[fg=%s] 1 w1 " % ON)
+    self.assertEqual(w1, "#[fg=%s] 1  w1 " % ON)
     self.assertTrue(cur.startswith("#[fg=%s]#[bold]" % ON), cur)
     self.assertTrue(cur.endswith("#[nobold]"), cur)
     self.assertNotIn("bg=", cur)
@@ -305,12 +305,15 @@ class MuteTest(RowsBase):
     h.tmux("set", "-w", "-t", "t:w1", "@onebar_tab_note", "n")
     self.mode(True)
     out = self.expand("#{E:window-status-format}")
-    self.assertEqual(out, "#[fg=%s] 1 A w1 n " % ON)
+    self.assertEqual(out, "#[fg=%s] 1  A w1 n " % ON)
 
-  def test_only_the_panes_own_mode_counts(self):
+  def test_only_the_current_windows_mode_counts(self):
     self.mode(True, "w2")
-    self.assertEqual(self.expand("#{E:status-style}", "w1"), "bg=%s,fg=%s" % (BG, FG))
-    self.assertEqual(self.expand("#{E:status-style}", "w2"), "bg=%s,fg=%s" % (ACCENT, ON))
+    for win in ("w0", "w1", "w2"):
+      self.assertEqual(self.expand("#{E:status-style}", win), "bg=%s,fg=%s" % (BG, FG))
+    h.tmux("select-window", "-t", "t:w2")
+    for win in ("w0", "w1", "w2"):
+      self.assertEqual(self.expand("#{E:status-style}", win), "bg=%s,fg=%s" % (ACCENT, ON))
 
   def test_the_option_turns_muting_off(self):
     h.tmux("set", "-g", "@onebar_copy_mute", "off")
@@ -334,13 +337,12 @@ class MuteTest(RowsBase):
 
 
 class MutedNarrowTest(RowsBase):
-  def test_the_stacked_row_is_muted_with_single_spaces(self):
+  def test_the_stacked_row_is_muted_and_keeps_its_spaces(self):
     self.tile("a", "icon=A\nplain=A\ncolor=green\ntext=hello\n")
     self.build(62)
-    h.tmux("copy-mode", "-t", self.pane("w1"))
+    h.tmux("copy-mode", "-t", self.pane("w0"))
     row1 = self.expand(self.opt("status-format[1]"))
-    self.assertEqual(row1, "#[align=right]#[fg=%s] A hello " % ON)
-    self.assertNotIn("  ", row1.replace(" A", "A"))
+    self.assertEqual(row1, "#[align=right]#[fg=%s]  A  hello " % ON)
 
 
 class TopRowTest(RowsBase):
@@ -377,9 +379,9 @@ class TopRowTest(RowsBase):
 
   def test_the_strip_is_muted_in_copy_mode(self):
     self.build(160)
-    h.tmux("copy-mode", "-t", self.pane("w1"))
+    h.tmux("copy-mode", "-t", self.pane("w0"))
     row0 = self.expand(self.opt("status-format[0]"))
-    self.assertIn("V load", row0)
+    self.assertIn("V  load", row0)
     self.assertNotIn("bg=", row0)
 
   def test_switching_the_tile_off_and_on_moves_the_rows(self):

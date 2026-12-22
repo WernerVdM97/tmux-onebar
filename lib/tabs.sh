@@ -19,23 +19,30 @@
 
 TB_NARROW_COLS=63
 
+# The bell look. rebuild.sh reverses a tab whose window rang the bell, so each text colour becomes
+# a block. TB_PAD is the space at the left edge of a block, TB_GAP the space before the first one,
+# which would be an empty block of its own. A tab without a bell has only the gap.
+TB_PAD='#{?#{window_bell_flag}, ,}'
+TB_GAP='#{?#{window_bell_flag},, }'
+
 # REPLY = a format giving window option $1 without provider styles.
 _tb_clean() {
   REPLY="#{s/#+\\[/[/:#{s/#\\[[^]]*\\]//:#{$1}}}"
 }
 
-# REPLY = the icon tokens of window option $1, each styled, starting with a space.
-# $2 = the tab's normal colour (hex): a token without `colour:` shows in it.
+# REPLY = the icon tokens of window option $1, each styled, then a space and the tab's normal
+# colour $2 (hex) for the title. A token without `colour:` shows in that colour too.
+# `#[p]` marks where TB_PAD goes; _tb_clean strips every `#[...]`, so a provider cannot forge it.
 _tb_icons() {
   local normal="$2" chain name hex
   _tb_clean "$1"
-  chain="#{s/ / #[fg=$normal]/: $REPLY}"
+  chain="#[fg=$normal]#[p]#{s/ / #[fg=$normal]#[p]/:$REPLY}"
   for name in $PAL_HUES $PAL_ROLES; do
     pal_resolve "$name"
     hex="$REPLY"
-    chain="#{s/\\[fg=$normal\\]${name}[#:]/[fg=$hex]/:$chain}"
+    chain="#{s/\\[fg=$normal\\]#\\[p\\]${name}[#:]/[fg=$hex]#[p]/:$chain}"
   done
-  REPLY="$chain"
+  REPLY="$TB_GAP#{s/#\\[p\\]/$TB_PAD/:$chain #[fg=$normal]#[p]}"
 }
 
 # REPLY = the icon part of a tab: a space, the tokens and a space, or one space when the
@@ -44,9 +51,9 @@ _tb_icons() {
 _tb_icon_part() {
   local normal="$1" nerd plain
   _tb_icons @onebar_tab_icon "$normal"
-  nerd="#{?#{@onebar_tab_icon},$REPLY #[fg=$normal], }"
+  nerd="#{?#{@onebar_tab_icon},$REPLY, }"
   _tb_icons @onebar_tab_icon_plain "$normal"
-  plain="#{?#{@onebar_tab_icon_plain},$REPLY #[fg=$normal], }"
+  plain="#{?#{@onebar_tab_icon_plain},$REPLY, }"
   REPLY="#{?#{||:#{==:#{@onebar_icons},plain},#{e|<:#{client_width},#{@onebar_tab_narrow_cols}}},$plain,$nerd}"
 }
 
@@ -58,7 +65,7 @@ _tb_title_note() {
   _tb_clean "E:@onebar_tab_name"
   title="$title#{?#{E:@onebar_tab_name},$REPLY,#{window_name}}}"
   _tb_clean @onebar_tab_note
-  note="#{?#{@onebar_tab_note}, #[fg=$1]#[nobold]$REPLY,}"
+  note="#{?#{@onebar_tab_note}, #[fg=$1]#[nobold]$TB_PAD$REPLY,}"
   REPLY="$title$note"
 }
 

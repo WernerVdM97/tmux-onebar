@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -36,6 +37,16 @@ class TabBase(RenderBase):
   def tab(self, win="w1", current=False):
     name = "window-status-current-format" if current else "window-status-format"
     return self.expand("#{E:%s}" % name, win)
+
+  def row(self):
+    return self.expand(self.opt("status-format[0]"), "w0")
+
+  def drawn(self, last=b"w2"):
+    """The bytes a full redraw sends to the attached client, up to `last` (the last tab)."""
+    del self.client.buf[:]
+    h.tmux("refresh-client", "-t", self.cname)
+    self.assertTrue(h.wait_for(lambda: last in self.client.buf), "the bar was not drawn")
+    return bytes(self.client.buf)
 
 
 class FallbackTest(TabBase):
@@ -195,6 +206,132 @@ class StyleTest(TabBase):
     out = self.tab("w1")
     self.assertIn("#[fg=#010203]A", out)
     self.assertIn("#[bg=#040506] 1 ", out)
+
+
+class AlertTest(TabBase):
+  """A bell reverses the tab, so each text colour becomes a block that needs its own padding."""
+
+  def output(self, win, data):
+    tty = h.tmux("display", "-p", "-t", self.pane(win), "#{pane_tty}")[1].strip()
+    fd = os.open(tty, os.O_WRONLY | os.O_NOCTTY)
+    try:
+      os.write(fd, data)
+    finally:
+      os.close(fd)
+
+  def flag(self, name, win="w1"):
+    return self.expand("#{window_%s_flag}" % name, win) == "1"
+
+  def ring(self, win="w1"):
+    self.output(win, b"\a")
+    self.assertTrue(h.wait_for(lambda: self.flag("bell", win)), "no bell flag")
+
+  def blocks(self, out):
+    """[(fg, text)] of an expanded tab, neighbours of one colour joined."""
+    runs = []
+    fg = None
+    for style, text in re.findall(r"#\[([^]]*)\]|([^#]+)", out):
+      if style.startswith("fg="):
+        fg = style[3:]
+      elif text and runs and runs[-1][0] == fg:
+        runs[-1][1] += text
+      elif text:
+        runs.append([fg, text])
+    return [tuple(r) for r in runs]
+
+  def test_a_belled_tab_pads_every_block_on_both_sides(self):
+    self.set("w1", icon="purple:A yellow:B", note="n")
+    self.ring()
+    self.assertEqual(self.blocks(self.tab("w1")), [
+      (ON, " 1 "), (PURPLE, " A "), (YELLOW, " B "), (MUTE, " w1 "), (FAINT, " n ")])
+    self.assertEqual(self.tab("w2"), inactive("2", " w2"))
+
+  def test_a_belled_current_tab_is_padded_the_same_way(self):
+    self.set("w1", icon="purple:A yellow:B", note="n")
+    self.ring()
+    self.assertEqual(self.blocks(self.tab("w1", current=True)), [
+      (ON, " 1 "), (PURPLE, " A "), (YELLOW, " B "), (ACCENT, " w1 "), (DIM, " n ")])
+
+  def test_a_belled_tab_with_no_icons_keeps_its_own_padding(self):
+    self.ring()
+    self.assertEqual(self.tab("w1"), inactive("1", " w1"))
+    self.assertEqual(self.tab("w1", current=True), active("1", " w1"))
+
+  def test_a_belled_token_without_a_colour_joins_the_name_block(self):
+    self.set("w1", icon="purple:A bare")
+    self.ring()
+    self.assertEqual(self.blocks(self.tab("w1")), [
+      (ON, " 1 "), (PURPLE, " A "), (MUTE, " bare  w1 ")])
+
+  def test_the_plain_tier_is_padded_too(self):
+    self.set("w1", icon="purple:N", icon_plain="purple:A yellow::)", note="n")
+    self.ring()
+    want = [(ON, " 1 "), (PURPLE, " A "), (YELLOW, " :) "), (MUTE, " w1 "), (FAINT, " n ")]
+    self.width(62)
+    self.assertEqual(self.blocks(self.tab("w1")), want)
+    self.width(100)
+    h.tmux("set", "-g", "@onebar_icons", "plain")
+    self.assertEqual(self.blocks(self.tab("w1")), want)
+
+  def test_a_bell_reverses_the_tab_on_the_screen(self):
+    self.assertNotIn(b"\x1b[7m", self.drawn())
+    self.ring()
+    self.assertEqual(self.row().count("reverse"), 1)
+    self.assertEqual(self.drawn().count(b"\x1b[7m"), 1)
+
+  def test_visiting_the_window_clears_the_bell_look(self):
+    self.set("w1", icon="purple:A")
+    before = self.tab("w1")
+    self.ring()
+    self.assertNotEqual(self.tab("w1"), before)
+    h.tmux("select-window", "-t", "t:w1")
+    h.tmux("select-window", "-t", "t:w0")
+    self.assertEqual(self.tab("w1"), before)
+    self.assertNotIn("reverse", self.row())
+
+  def test_activity_alone_gets_no_marker(self):
+    self.set("w1", icon="purple:A")
+    before = self.tab("w1")
+    h.tmux("set", "-g", "monitor-activity", "on")
+    self.output("w1", b"x")
+    self.assertTrue(h.wait_for(lambda: self.flag("activity")), "no activity flag")
+    self.assertEqual(self.tab("w1"), before)
+    self.assertNotIn("reverse", self.row())
+
+  def test_a_belled_tab_in_the_muted_bar_keeps_its_padding_and_has_no_colours(self):
+    self.set("w1", icon="purple:A yellow:B", note="n")
+    self.ring()
+    h.tmux("copy-mode", "-t", self.pane("w0"))
+    self.assertEqual(self.tab("w1"), "#[fg=%s] 1  A  B  w1  n " % ON)
+
+  def test_a_rebuild_takes_the_alert_styles_over(self):
+    want = {"window-status-bell-style": "reverse", "window-status-activity-style": "default"}
+    for name in want:
+      h.tmux("set", "-g", name, "bold")
+    self.rebuild()
+    for name, value in want.items():
+      self.assertEqual(self.opt(name), value)
+
+
+class PercentTest(TabBase):
+  """tmux runs status text through strftime; a value read from an option must not be."""
+
+  def setUp(self):
+    super().setUp()
+    self.set("w0", note="45%")
+    self.set("w1", note="30%", text="%H 7%d")
+
+  def test_a_percent_sign_reaches_the_screen(self):
+    out = self.drawn()
+    for text in (b"45%", b"30%", b"%H 7%d"):
+      self.assertIn(text, out)
+
+  def test_a_percent_sign_reaches_the_screen_in_copy_mode(self):
+    h.tmux("copy-mode", "-t", self.pane("w0"))
+    out = self.drawn()
+    # one run of text: the muted tabs have no style changes inside
+    self.assertIn(b" 0  w0 45% ", out)
+    self.assertIn(b" 1  %H 7%d 30% ", out)
 
 
 class SafetyTest(TabBase):

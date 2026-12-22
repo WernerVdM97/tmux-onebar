@@ -4,12 +4,21 @@ Strike through or tick items rather than renumbering.
 
 ## Bugs
 
-- [ ] A finished agent's tab renders reversed (icons and padding wrong). Seen 17 Dec 2026, only after an agent finishes in a window you are not looking at; new and idle agents are fine
-  - cause (confirmed on the live server): swarmdeck rings the bell when an agent finishes (`alert.py`, `alert_bell`), so the window gets `window_bell_flag=1`. The bar format applies `#{E:window-status-bell-style}` to that tab, and onebar never sets it, so tmux's default `reverse` flips every colour in the tab. The activity style defaults to `reverse` too. The tab's own format is fine: `#{T:window-status-format}` expands to plain `fg` styles
-  - fix: set `window-status-bell-style` and `window-status-activity-style` in `lib/rebuild.sh` (next to `window-status-format`, `:140`) to something onebar owns, never `reverse`. Decide the look: `default` (no change), or a subtle marker such as the tab number box in `accent`/`yellow`. Add an option (`@onebar_bell_style`?) only if a user would want it off
-  - test: `tests/test_tabs.py`, set `window_bell_flag` on a window and assert the expanded status line has no `reverse`; also check the copy-mode muted bar
-  - check `window-status-last-style` too, same default risk
-- [ ] Verify the tab note keeps its `%` (`30%`, not `30`). tmux runs tab text through `strftime` on each expansion and eats `%`. swarmdeck's old native tab had this bug (`render_tmux.py:126`); `@onebar_tab_note` goes through `_tb_clean` in `lib/tabs.sh` and may need the same extra `%`. Probe on a throwaway server with a real client, and test the muted copy-mode tab too
+- [x] A finished agent's tab has no padding to the left of its icons: the ghost, the tick and the name sit flush against the left edge of their blocks. Seen 17 Dec 2026, fixed 22 Dec 2026. The reversed look itself is wanted and stays
+  - cause: swarmdeck rings the bell (`alert.py`, `alert_bell`) and tmux reverses a belled tab, so each text colour becomes a block. onebar wrote the space between two icons before the colour change, so it landed in the block on the left
+  - fix: with the bell flag set, every block (icons, name, note) carries its own space on both sides (`TB_PAD` and `TB_GAP` in `lib/tabs.sh`). The tab grows by a cell for each icon and for the note; a tab without a bell is unchanged, cell for cell
+  - `lib/rebuild.sh` sets `window-status-bell-style reverse` itself, and `window-status-activity-style default`, so activity alone is not marked. `window-status-last-style` is `default` in tmux and is left alone
+  - tests: `AlertTest` in `tests/test_tabs.py`
+- [x] The tab note keeps its `%` (`30%`, not `30`). Checked 22 Dec 2026, no fix needed: a real client on a throwaway server (tmux 3.7b) drew `30%`, and even `%H 7%d`, unchanged in normal, current and muted copy-mode tabs. tmux runs `strftime` on format text, not on a value read with a plain `#{@option}`, so a note needs one plain `%`. Guarded by `PercentTest` in `tests/test_tabs.py`
+- [x] Copy mode moves everything on the bar to the left. Reported and fixed 22 Dec 2026, reproduced with a real client
+  - cause: the muted text collapsed runs of spaces (`mu_wrap` in `lib/mute.sh`), so all padding went; and tmux's default `automatic-rename-format` renames a window to `[tmux]` in any mode, so an auto-named tab changed width
+  - fix: muting only strips styles, and onebar drops the `[tmux]` part from `automatic-rename-format` while it is still tmux's default (a value the user set is kept)
+  - tests: `ColumnsTest` and `RenameTest` in `tests/test_copymode.py`, on the drawn cells before, during and after
+- [x] Copy mode sometimes does not switch off. Reported and fixed 22 Dec 2026, reproduced with a real client
+  - cause: nothing went stale. Muting followed each tab's own window, so a window left in copy mode kept a muted tab after switching away (`on_accent` text on the dark strip, so invisible with the dotfiles' colours), and other tabs did not mute at all. `choose-tree` and the clock also counted as copy mode
+  - fix: the whole bar follows the current window's active pane, and only copy and view mode count (`MU_COND` in `lib/mute.sh`). Escape, `q`, a yank and the mouse wheel already ended it correctly, so there is no polling and no new binding
+  - copy mode opened over view mode (command output) needs Escape twice, because the pane is still in view mode after the first
+  - tests: `LeavingTest` and `ScopeTest` in `tests/test_copymode.py`
 
 ## srv mode
 
@@ -25,7 +34,7 @@ Strike through or tick items rather than renumbering.
 
 - [ ] Click the swd tile to open the dashboard. The tile needs a `#[range=user|swd]` in onebar's tile render (`lib/tile.sh`); its clicks arrive as `MouseDown1Status`, and the dotfiles' `switch-client -t =` breaks inside an `if` (the `MouseDown1Status` binding in their `.tmux.conf`). Probe on a throwaway server whether tab clicks survive an explicit target in the else branch; otherwise double-click or right-click on the tile; otherwise bind all of status-right
 - [ ] Check the swd tile and tab icons on a narrow client (62 columns over a phone SSH client): plain tier, the tab icon plain fallback and `prefix a` popup with taps (swarmdeck's probes 5 and 6)
-- [ ] swarmdeck's NF1: swd's Nerd glyph (U+F0BC9) is also nocap's model glyph, so the optional swd segment looks like a second model pill. Needs a glyph choice from you; touches the swd tile icon
+- [x] swarmdeck's NF1: swd's Nerd glyph (U+F0BC9) is also nocap's model glyph, so the optional swd segment looks like a second model pill. Decided by the user on 22 Dec 2026: keep both glyphs, nothing to change
 
 ## Release and channels
 

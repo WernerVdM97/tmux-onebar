@@ -140,6 +140,12 @@ ob_rebuild() {
   rd_set window-status-format "$REPLY"
   mu_wrap '#{E:@onebar__wcf}' "$on" bold
   rd_set window-status-current-format "$REPLY"
+  # a bell reverses the tab (its padding is TB_PAD in tabs.sh); activity alone is not marked
+  rd_set window-status-bell-style reverse
+  rd_set window-status-activity-style default
+  if mu_rename "$(ob_opt automatic-rename-format)"; then
+    rd_set automatic-rename-format "$REPLY"
+  fi
   if [ "$has_top" = 1 ]; then
     # The top row exists while a top tile shows (ob_rows sets `status` to 2 then); `status` is
     # read back here so a stale row count never leaves the bar undrawn.

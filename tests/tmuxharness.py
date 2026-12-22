@@ -130,6 +130,48 @@ class Client:
       pass
 
 
+class Screen:
+  """An attached client inside a second private server, so the drawn bar can be read as cells.
+
+  Same interface as Client. The second server has its own private socket and no status line.
+  """
+  SOCK = SOCK + "-screen"
+
+  def __init__(self, env, cols, rows=30, target="t"):
+    self.env = clean_env(env)
+    self._tmux("-f", "/dev/null", "new-session", "-d", "-s", "o", "-x", str(cols), "-y", str(rows),
+               "exec env -u TMUX -u TMUX_PANE tmux -L %s attach -t %s" % (SOCK, target))
+    self._tmux("set", "-g", "status", "off")
+    self._tmux("set", "-ga", "terminal-overrides", ",*:Tc")
+    self.resize(cols, rows)
+
+  def _tmux(self, *args):
+    p = subprocess.run(["tmux", "-L", self.SOCK] + list(args), stdin=subprocess.DEVNULL,
+                       env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                       universal_newlines=True, timeout=30)
+    if p.returncode != 0:
+      raise AssertionError("screen: %s" % p.stderr)
+    return p.stdout
+
+  def resize(self, cols, rows=30):
+    self._tmux("resize-window", "-t", "o", "-x", str(cols), "-y", str(rows))
+
+  def key(self, *names):
+    self._tmux("send-keys", "-t", "o", *names)
+
+  def send(self, text):
+    self._tmux("send-keys", "-t", "o", "-l", text)
+
+  def lines(self, n=1, styled=False):
+    """The last n lines on the screen, trailing spaces kept."""
+    args = ["capture-pane", "-p", "-N", "-t", "o"] + (["-e"] if styled else [])
+    return self._tmux(*args).split("\n")[:-1][-n:]
+
+  def close(self):
+    subprocess.run(["tmux", "-L", self.SOCK, "kill-server"], stdin=subprocess.DEVNULL,
+                   env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+
+
 def wait_for(fn, timeout=5.0, step=0.05):
   end = time.time() + timeout
   while time.time() < end:
@@ -153,6 +195,8 @@ class ServerBase(unittest.TestCase):
   load = True
   # False points the bundled tile source at an empty folder, so a test sees only its own tiles
   bundled = False
+  # Screen instead of Client when a test reads the drawn cells
+  viewer = Client
 
   def setUp(self):
     self.home = tempfile.mkdtemp(prefix="obtest-home")
@@ -237,7 +281,7 @@ class ServerBase(unittest.TestCase):
     return p.returncode, p.stdout, p.stderr
 
   def attach(self, cols=100, rows=30):
-    self.client = Client(self.env, cols, rows)
+    self.client = self.viewer(self.env, cols, rows)
     self.cname = wait_for(lambda: tmux("list-clients", "-F", "#{client_name}")[1].split()[:1])[0]
     return self.client
 

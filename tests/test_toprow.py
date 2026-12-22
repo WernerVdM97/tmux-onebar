@@ -162,7 +162,7 @@ class TopRightTest(RealBundledBase):
 
   def test_muted_in_copy_mode_on_both_halves(self):
     self.build(160)
-    h.tmux("copy-mode", "-t", self.pane("w1"))
+    h.tmux("copy-mode", "-t", self.pane("w0"))
     row0 = self.fmt(0)
     self.assertNotIn("bg=", row0)
     self.assertIn(" lead ", row0)
