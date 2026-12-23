@@ -69,7 +69,7 @@ onebar writes one guarded `#()` per tile into `status-right`. A `#()` is rerun o
 
 ## Clicks
 
-`click` makes a tile clickable. It holds what you would write after `bind-key <key>`, on one line, and needs no binding of your own:
+`click` makes a tile clickable. It holds what you would write after `bind-key <key>`, on one line (join commands with ` ; `), and needs no binding of your own:
 
 ```ini
 click=display-popup -E -w 80% -h 80% htop

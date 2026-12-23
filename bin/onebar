@@ -41,7 +41,10 @@ main() {
     rows)
       # shellcheck source=../lib/rows.sh
       . "$ONEBAR_ROOT/lib/rows.sh"
+      # shellcheck source=../lib/clicks.sh
+      . "$ONEBAR_ROOT/lib/clicks.sh"
       ob_rows
+      if cl_lost; then "$ONEBAR_ROOT/bin/onebar" rebuild; fi
       ;;
     list)
       # shellcheck source=../lib/commands.sh

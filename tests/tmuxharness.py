@@ -238,9 +238,9 @@ class ServerBase(unittest.TestCase):
     if self.load:
       self.run_plugin()
 
-  def start_server(self):
+  def start_server(self, conf="/dev/null"):
     def start():
-      return subprocess.run(["tmux", "-L", SOCK, "-f", "/dev/null", "new-session", "-d", "-s", "t",
+      return subprocess.run(["tmux", "-L", SOCK, "-f", conf, "new-session", "-d", "-s", "t",
                              "-x", "120", "-y", "30", "-n", "w0"], env=clean_env(self.env),
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, universal_newlines=True, timeout=30)

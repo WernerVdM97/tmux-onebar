@@ -11,6 +11,8 @@ from tests.test_docs import markdown_files
 from tests.test_render import RenderBase
 
 KEY = "MouseDown1Status"
+# tmux's other defaults for the status line; the last is new in 3.7
+OTHERS = ("WheelUpStatus", "WheelDownStatus", "MouseDown3Status", "M-MouseDown3Status", "C-MouseDown1Status")
 
 
 def _ranges():
@@ -54,6 +56,19 @@ class ClickBase(RenderBase):
     at = h.wait_for(lambda: self.drawn(text))
     self.assertTrue(at, "%r is not on the bar: %r" % (text, self.client.lines(2)))
     self.press(*at)
+
+  def button(self, code, text):
+    """Another button on `text`: 2 right, 10 meta and right, 16 ctrl and left, 64 and 65 the wheel."""
+    at = h.wait_for(lambda: self.drawn(text))
+    self.assertTrue(at, "%r is not on the bar: %r" % (text, self.client.lines(2)))
+    self.client.send("\x1b[<%d;%d;%dM" % ((code,) + at))
+    time.sleep(0.4)
+
+  def menu(self):
+    return "Respawn" in "\n".join(self.client.lines(30))
+
+  def windows(self):
+    return h.tmux("list-windows", "-t", "t", "-F", "#W#{window_active}")[1].split()
 
   def hit(self):
     return self.opt("@hit")
@@ -185,20 +200,70 @@ class ClickTest(ClickBase):
     self.click("first")
     self.assertEqual(self.hit(), "one")
 
-  def test_a_server_that_loads_the_plugin_from_its_config(self):
+  def test_the_wheel_and_other_buttons_leave_the_windows_alone(self):
+    self.tile("one", "rank=1\ntext=first\nclick=set -g @hit '1,}'\n")
+    self.tile("two", "rank=2\ntext=plain\n")
+    self.build()
+    self.click("w1")
+    before = self.windows()
+    for code in (64, 65, 2, 10, 16):
+      for text in ("first", "plain"):
+        self.button(code, text)
+        self.assertEqual((self.windows(), self.menu(), self.hit()), (before, False, ""), (code, text))
+    self.button(64, "w2")  # on a tab they still work
+    self.assertEqual(self.window(), "w0")
+    self.button(65, "w2")
+    self.assertEqual(self.window(), "w1")
+    self.button(2, "w2")
+    self.assertTrue(h.wait_for(self.menu))
+    self.assertIn("2:w2", "\n".join(self.client.lines(30)))
+    self.client.key("Escape")
+    self.assertTrue(h.wait_for(lambda: not self.menu()))
+    self.click("first")
+    self.assertEqual(self.hit(), "1,}")
+
+  def config(self, *after):
+    """A fresh server whose tmux.conf has these lines after onebar's."""
     self.kill_server()
     self.client = None
     self.tile("one", "text=first\nclick=set -g @hit one\n")
-    conf = self.write("tmux.conf", "set -g mouse on\nrun-shell '%s'\n" % h.PLUGIN)
-    p = subprocess.run(["tmux", "-L", h.SOCK, "-f", conf, "new-session", "-d", "-s", "t", "-n", "w0"],
-                       env=h.clean_env(self.env), stdin=subprocess.DEVNULL, timeout=30)
-    self.assertEqual(p.returncode, 0)
+    conf = self.write("tmux.conf", "\n".join(("set -g mouse on", "run-shell '%s'" % h.PLUGIN) + after) + "\n")
+    self.start_server(conf)
     h.tmux("new-window", "-d", "-n", "w2", "-t", "t:")
-    self.assertTrue(h.wait_for(lambda: "onebar" in self.bound()))
+    self.assertTrue(h.wait_for(lambda: self.opt("@onebar_right")))
     self.attach(100)
+    return conf
+
+  def test_a_server_that_loads_the_plugin_from_its_config(self):
+    self.config()
+    self.assertIn("onebar", self.bound())
     self.click("first")
     self.assertEqual(self.hit(), "one")
     self.assertTabsWork()
+
+  OWN = ("bind -T root MouseDown1Status set -g @hit tab", "bind -T root MouseDown1StatusRight set -g @hit right")
+
+  def assertOwn(self):
+    """The user's two bindings run as if onebar had no clicks."""
+    self.assertTrue(h.wait_for(lambda: "range" not in self.opt("@onebar_right"), 10), self.opt("@onebar_right"))
+    self.click("first")
+    self.assertEqual(self.hit(), "right")
+    self.click("w2")
+    self.assertEqual(self.hit(), "tab")
+    self.assertNotIn("onebar", "".join(self.bound(k) for k in OTHERS))
+
+  def test_a_binding_after_onebars_line_in_the_config(self):
+    self.config(*self.OWN)
+    self.assertOwn()
+
+  def test_a_binding_added_after_onebars_line_and_loaded_again(self):
+    conf = self.config()
+    self.click("first")
+    self.assertEqual(self.hit(), "one")
+    with open(conf, "a") as f:
+      f.write("\n".join(self.OWN) + "\n")
+    h.tmux("source-file", conf, env=self.env)
+    self.assertOwn()
 
 
 @needs_ranges
@@ -269,6 +334,33 @@ class BindingTest(ClickBase):
       self.click("w2")
       self.assertEqual(self.hit(), "mine" if before else "")
 
+  def test_the_other_keys_are_taken_once_and_handed_back(self):
+    before = {k: self.bound(k) for k in OTHERS}
+    self.assertTrue(all(before[k] for k in OTHERS[:4]), before)
+    self.tile("one", self.TILE)
+    self.build()
+    taken = {k: self.bound(k) for k in OTHERS}
+    for k in OTHERS:
+      self.assertEqual(taken[k].count("onebar"), 1 if before[k] else 0, k)
+      self.assertIn(before[k], taken[k])
+    self.rebuild()
+    self.assertEqual({k: self.bound(k) for k in OTHERS}, taken)
+    h.tmux("set", "-g", "@onebar_click", "off")
+    self.rebuild()
+    self.assertEqual({k: self.bound(k) for k in OTHERS}, before)
+
+  def test_the_other_keys_of_a_user_are_left_alone(self):
+    self.tile("one", self.TILE)
+    for key, cmd in (("WheelUpStatus", "previous-window -a"), ("WheelDownStatus", "next-window \\; set -g @hit x"),
+                     ("MouseDown3Status", "display-menu -T mine Kill X { kill-window }"), ("M-MouseDown3Status", "")):
+      self.bind("bind -T root %s %s" % (key, cmd) if cmd else "unbind -T root " + key)
+    before = {k: self.bound(k) for k in OTHERS[:4]}
+    self.build()
+    self.rebuild()
+    self.assertEqual({k: self.bound(k) for k in OTHERS[:4]}, before)
+    self.click("first")
+    self.assertEqual(self.hit(), "one")
+
   def test_the_doctors_line_adds_the_tiles_to_a_custom_binding(self):
     self.tile("one", self.TILE)
     for line, want in (("bind -T root MouseDown1Status set -g @hit mine", "mine"),
@@ -323,6 +415,25 @@ class CheckTest(ClickBase):
       self.click("first")
       self.assertEqual(self.hit(), "one", bad)
       self.assertTabsWork()
+
+  def test_an_override_of_more_than_one_line(self):
+    self.tile("one", "text=first\nclick=set -g @hit file\n")
+    self.build()
+    for locale in (h.UTF8_LOCALE, "C", ""):
+      for value in ("set -g @hit one\nset -g @more 1", "\nset -g @hit one"):
+        h.tmux("set", "-g", "@onebar_one_click", value)
+        out = ""
+        for cmd in ("rebuild", "doctor"):
+          out = subprocess.run([h.ONEBAR, cmd], env=dict(h.clean_env(self.env), LC_ALL=locale), stdout=subprocess.PIPE,
+                               stdin=subprocess.DEVNULL, timeout=30).stdout.decode("utf-8", "replace")
+        self.assertIn("one (user): click ignored: @onebar_one_click has more than one line, "
+                      "put the commands on one with ; between them", out)
+        self.click("first")
+        self.assertEqual(self.hit(), "", value)
+    h.tmux("set", "-g", "@onebar_one_click", "set -g @hit one ; set -g @more 1")
+    self.rebuild()
+    self.click("first")
+    self.assertEqual((self.hit(), self.opt("@more")), ("one", "1"))
 
   def test_every_click_in_the_docs_parses(self):
     found = 0

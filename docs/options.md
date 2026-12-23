@@ -23,7 +23,7 @@ All options are tmux user options (`set -g @onebar_...`). Anything under `@oneba
 
 Any other value is read as `stack`. A visible `side=top` or `side=top-right` tile gets the extra row on a wide client, in every mode. Below `@onebar_narrow_cols` the `top-right` tiles join the right group (stacked in their plain form, or in `status-right` under `shed` and `clip`) and `top` tiles are not shown.
 
-The number of status rows is a session option (`status`) while the width belongs to each client. onebar sets `status` to 2 for a session when a `top` or `top-right` tile is visible (not switched off, and its `when` true; a `when` that runs a job counts as true), or under `stack` when the session's narrowest attached client is below the threshold, and to `on` otherwise. A session whose bar is off stays off, and so does a session whose name starts with `_` (a popup such as `_peek`), which is not counted by the session tile either. The `client-resized`, `client-attached`, `client-detached` and `client-session-changed` hooks (slot `[10]`) only re-pick the row count; they never re-read tiles. `onebar rows` does the same by hand, and is what to run after switching a top tile on or off. The row itself is drawn only while a top tile shows, so with the count stale the bar is still on the first row, never missing.
+The number of status rows is a session option (`status`) while the width belongs to each client. onebar sets `status` to 2 for a session when a `top` or `top-right` tile is visible (not switched off, and its `when` true; a `when` that runs a job counts as true), or under `stack` when the session's narrowest attached client is below the threshold, and to `on` otherwise. A session whose bar is off stays off, and so does a session whose name starts with `_` (a popup such as `_peek`), which is not counted by the session tile either. The `client-resized`, `client-attached`, `client-detached` and `client-session-changed` hooks (slot `[10]`) only re-pick the row count; they re-read tiles only when you have bound the mouse key since, see [Clicks](#clicks). `onebar rows` does the same by hand, and is what to run after switching a top tile on or off. The row itself is drawn only while a top tile shows, so with the count stale the bar is still on the first row, never missing.
 
 Each client lays its own formats out, so a phone and a desktop attached to one session each get the layout that fits them.
 
@@ -69,7 +69,7 @@ Every tile key is in [tiles.md](tiles.md).
 
 A tile with a [`click` key](tiles.md#clicks) runs a command when it is clicked. tmux only sees clicks with `set -g mouse on`, which is off by default. onebar does not turn it on, because it also changes how you scroll and select text; `onebar doctor` says when it is off. It also needs tmux 3.4, the first with mouse ranges that carry a name.
 
-tmux sends a click on such a tile and a click on a tab to the same key, `MouseDown1Status`. onebar binds it once a tile has a `click`, and only while it still holds tmux's default, which stays in place for everything that is not a clickable tile. When the last such tile goes, the default comes back.
+tmux sends a click on such a tile and a click on a tab to the same key, `MouseDown1Status`. onebar binds it once a tile has a `click`, and only while it still holds tmux's default, which stays in place for everything that is not a clickable tile. When the last such tile goes, the default comes back. The wheel and the right button on the status line get the same care: tmux's defaults for them (previous and next window, the window menu) keep working on the tabs and do nothing on a clickable tile, as on any other tile. A binding of your own on one of those keys is not touched and does see a clickable tile; a `...StatusRight` or `...StatusLeft` one does not, because tmux counts the tile as a place of its own.
 
 If you bound (or unbound) `MouseDown1Status` yourself, onebar leaves it alone and no tile is clickable. `onebar doctor` prints the line that has both, with your command in the last braces:
 
@@ -77,7 +77,7 @@ If you bound (or unbound) `MouseDown1Status` yourself, onebar leaves it alone an
 bind -T root MouseDown1Status if -F '#{E:@onebar_clicked}' { run -C '#{E:@onebar_clicked}' } { your-command }
 ```
 
-`@onebar_clicked` is a format: the command of the clicked tile, or empty. Put the line in `tmux.conf` before onebar loads, or run `onebar rebuild` after it.
+`@onebar_clicked` is a format: the command of the clicked tile, or empty. It makes no difference where in `tmux.conf` the line is; after typing it on a running server, run `onebar rebuild`.
 
 ## Tabs
 
@@ -133,7 +133,7 @@ Catppuccin has a colour called `sky`, but our `sky` hue is Catppuccin's sapphire
 | Command | Does |
 | --- | --- |
 | `onebar rebuild` | read every tile and rewrite the bar. Run after adding or editing a tile. |
-| `onebar rows` | re-pick the status row count from the attached clients |
+| `onebar rows` | re-pick the status row count from the attached clients; rebuilds when you have bound `MouseDown1Status` since the last rebuild |
 | `onebar list` | tiles found, where from (`bundled`, `registry`, `plugin`, `provider`, `user`) and whether they are on, off or skipped |
 | `onebar doctor` | skipped tiles and why, the tmux version, the palette, clickable tiles and what keeps them from working, foreign jobs. Exits 1 when a tile is skipped, tmux is too old, the palette cannot be read, or a colour option is not a role, a hue or `#rrggbb`. On a terminal each label is coloured from the `ok`, `warn`, `error` and `muted` roles: green when fine, yellow for notes such as unknown keys, red for whatever makes it exit 1, muted for registry tools that are not installed. Piped or with `NO_COLOR` set it prints plain text. |
 | `onebar --version` | print the version |
