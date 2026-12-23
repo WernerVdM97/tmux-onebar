@@ -72,6 +72,45 @@ _cm_tag() {
   fi
 }
 
+# REPLY = path $1 as one shell word, with ~ for the home folder.
+_cm_path() {
+  case $1 in
+    "$HOME"/*) printf -v REPLY '%s/%q' '~' "${1#"$HOME"/}" ;;
+    *) printf -v REPLY '%q' "$1" ;;
+  esac
+}
+
+# The mouse is off: a line for the user to paste that turns it on. It only gets printed. The config
+# line goes at the end of the last file tmux loaded that the user can write, where nothing in the
+# files overrides it, or into the file tmux looks for when it loaded none.
+_cm_mouse() {
+  local file target="$HOME/.tmux.conf" found line="" at="" add="echo 'set -g mouse on'"
+  local rx='^[[:space:]]*set(-option)?[[:space:]]+(-[^[:space:]]+[[:space:]]+)*mouse[[:space:]]+["'\'']?(on|yes|1|off|no|0)'
+  while IFS= read -r file; do
+    [ -f "$file" ] || continue
+    found="$(grep -nE "$rx" "$file" 2>/dev/null | tail -n 1)"
+    [ -z "$found" ] || { line="$found"; at="$file"; }
+    [ ! -w "$file" ] || target="$file"
+  done <<EOF2
+$(ob_tmux -u display -p '#{config_files}' 2>/dev/null | tr ',' '\n')
+EOF2
+  printf '  the mouse is off, so tmux sees no clicks. '
+  if [ -n "$line" ]; then
+    _cm_path "$at"
+    if [[ ${line#*:} =~ $rx ]] && [[ ${BASH_REMATCH[3]} =~ ^(off|no|0)$ ]]; then
+      printf '%s turns it off in line %s. Change that line to on, then run:\n' "$REPLY" "${line%%:*}"
+    else
+      printf '%s turns it on in line %s, so only this server needs it:\n' "$REPLY" "${line%%:*}"
+    fi
+    printf '  tmux set -g mouse on\n'
+    return 0
+  fi
+  # a last line that is not ended would swallow the new one
+  [ -z "$(tail -c 1 "$target" 2>/dev/null)" ] || add="printf '\\nset -g mouse on\\n'"
+  _cm_path "$target"
+  printf 'To turn it on, now and for good:\n  %s >> %s && tmux set -g mouse on\n' "$add" "$REPLY"
+}
+
 # The clicks line. Whoever turned clicks off or bound the key meant to, so it is never a problem.
 _cm_clicks() {
   cl_state
@@ -107,7 +146,7 @@ _cm_clicks() {
       [ "$CL_OWNER" != default ] || printf '  MouseDown1Status is still tmux'\''s own: run onebar rebuild\n'
       ;;
   esac
-  [ "$(ob_opt mouse)" = on ] || printf '  the mouse is off, so tmux sees no clicks: set -g mouse on\n'
+  [ "$(ob_opt mouse)" = on ] || _cm_mouse
 }
 
 ob_doctor() {

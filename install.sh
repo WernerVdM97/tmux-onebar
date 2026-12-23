@@ -88,6 +88,7 @@ main() {
   esac
   say "tmux: with TPM add  set -g @plugin '$OWNER/$REPO'  to tmux.conf, or without it add this line:"
   say "  run-shell $data/current/onebar.tmux"
+  say "clicking tiles needs tmux's mouse option, which is off by default; onebar doctor prints the line that turns it on"
   say "done. Check the setup with:  onebar doctor"
   return 0
 }

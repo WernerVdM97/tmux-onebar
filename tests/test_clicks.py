@@ -477,15 +477,101 @@ class CheckTest(ClickBase):
     self.kill_server()
     self.assertRegex(self.notes(), r"(?m)^clicks +no tmux server to check them on: one$")
 
-  def test_doctor_says_when_the_mouse_is_off(self):
-    self.tile("one", "text=first\nclick=set -g @hit one\n")
+  def test_doctor_without_clickable_tiles_does_not_mention_the_mouse(self):
+    self.tile("one", "text=first\n")
     self.build()
-    self.assertNotIn("mouse is off", self.notes())
     h.tmux("set", "-g", "mouse", "off")
-    rc, out, _ = self.onebar("doctor")
-    self.assertEqual(rc, 0)
-    self.assertRegex(out, r"clicks +one\n  the mouse is off, so tmux sees no clicks: set -g mouse on\n")
-    self.assertEqual(self.opt("mouse"), "off")
+    self.assertNotIn("mouse", self.notes())
+
+
+@needs_ranges
+class MouseTest(ClickBase):
+  """The mouse is the user's: doctor prints the line that turns it on and changes nothing."""
+
+  def server(self, *files):
+    """A server that loaded these files (path under home, text) and has a clickable tile."""
+    self.kill_server()
+    paths = [self.write(rel, text) for rel, text in files]
+    args = [a for p in paths for a in ("-f", p)] or ["-f", "/dev/null"]
+    for _ in range(4):
+      rc, _, err = h.tmux(*args, "new-session", "-d", "-s", "t", "cat", env=self.env)
+      if rc == 0 or "server exited unexpectedly" not in err:
+        break
+      time.sleep(0.2)
+    self.assertEqual(rc, 0, err)
+    self.tile("one", "text=first\nclick=set -g @hit one\n")
+    self.run_plugin()
+    return paths
+
+  def advice(self):
+    rc, out, err = self.onebar("doctor")
+    self.assertEqual((rc, err), (0, ""))
+    m = re.search(r"(?m)^clicks +one\n  the mouse is off, so tmux sees no clicks\. (.*)\n  (.*)\nforeign", out)
+    self.assertTrue(m, out)
+    return m.groups()
+
+  def paste(self, line):
+    """Run the line in a shell of the user's, whose tmux is the private server."""
+    real = os.path.realpath(os.path.join(self.home, "bin", "tmux"))
+    os.unlink(os.path.join(self.home, "bin", "tmux"))
+    self.stub("tmux", 'exec "%s" -L %s "$@"' % (real, h.SOCK))
+    p = subprocess.run(["/bin/sh", "-c", line], env=h.clean_env(self.env), stdin=subprocess.DEVNULL,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
+    self.assertEqual((p.returncode, p.stdout), (0, b""))
+    self.assertEqual(self.opt("mouse"), "on")
+    self.assertNotIn("mouse is off", self.notes())
+
+  def read(self, path):
+    with open(path) as f:
+      return f.read()
+
+  def test_the_line_goes_to_the_file_tmux_loaded_last(self):
+    first, last = self.server(("one.conf", "set -g @a 1\n"), ("dot files/it's $HOME.conf", "set -g @b 1\n"))
+    why, line = self.advice()
+    self.assertEqual(why, "To turn it on, now and for good:")
+    self.assertRegex(line, r"^echo 'set -g mouse on' >> ~/dot.* && tmux set -g mouse on$")
+    self.assertEqual((self.opt("mouse"), self.read(last)), ("off", "set -g @b 1\n"))  # only printed
+    self.paste(line)
+    self.assertEqual((self.read(first), self.read(last)), ("set -g @a 1\n", "set -g @b 1\nset -g mouse on\n"))
+
+  def test_a_file_whose_last_line_is_not_ended(self):
+    conf, = self.server(("tmux.conf", "set -g @a 1"))
+    self.paste(self.advice()[1])
+    self.assertEqual(self.read(conf), "set -g @a 1\nset -g mouse on\n")
+
+  def test_an_accented_path_in_the_c_locale(self):
+    self.server(("caf\u00e9.conf", ""))
+    self.env["LC_ALL"] = "C"
+    self.assertNotIn(".tmux.conf", self.advice()[1])
+
+  def test_a_server_without_a_config_file(self):
+    self.server()
+    line = self.advice()[1]
+    self.assertEqual(line, "echo 'set -g mouse on' >> ~/.tmux.conf && tmux set -g mouse on")
+    self.paste(line)
+    self.assertEqual(self.read(os.path.join(self.home, ".tmux.conf")), "set -g mouse on\n")
+
+  @unittest.skipIf(os.getuid() == 0, "root can write everything")
+  def test_a_file_that_cannot_be_written_is_passed_over(self):
+    mine, system = self.server(("mine.conf", ""), ("system.conf", ""))
+    os.chmod(system, 0o444)
+    self.assertIn(">> ~/mine.conf &&", self.advice()[1])
+
+  def test_a_config_that_turns_it_off(self):
+    for text in ("set -g mouse on\n  set -g  mouse off # why\n", "\nset-option -gq mouse 'off'\n", "#\nset -g mouse no"):
+      conf, = self.server(("my tmux.conf", text))
+      why, line = self.advice()
+      self.assertEqual(why, "~/my\\ tmux.conf turns it off in line 2. Change that line to on, then run:")
+      self.assertEqual(line, "tmux set -g mouse on")
+      self.assertEqual(self.read(conf), text)
+
+  def test_a_config_that_turns_it_on(self):
+    self.server(("tmux.conf", "set -g mouse off\nset -g mouse on # not mouse off\n# set -g mouse off\nbind m set -g mouse off\n"))
+    h.tmux("set", "-g", "mouse", "off")
+    why, line = self.advice()
+    self.assertEqual(why, "~/tmux.conf turns it on in line 2, so only this server needs it:")
+    self.assertEqual(line, "tmux set -g mouse on")
+    self.paste(line)
 
 
 class NoRangesTest(ClickBase):

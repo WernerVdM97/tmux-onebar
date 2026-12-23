@@ -68,6 +68,14 @@ Tiles can be clicked, and so can tabs, once tmux has the mouse on. It is off by 
 set -g mouse on
 ```
 
+When a tile can be clicked and the mouse is off, `onebar doctor` prints one line to paste into your shell. It adds the option to the config file tmux loaded and turns it on at once:
+
+```sh
+echo 'set -g mouse on' >> ~/.tmux.conf && tmux set -g mouse on
+```
+
+If your config already sets the option to `off`, doctor names that line instead, so you can change it. onebar never edits the file itself.
+
 ## Check it
 
 ```sh

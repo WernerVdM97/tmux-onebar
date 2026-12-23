@@ -84,6 +84,7 @@ class InstallTest(InstallBase):
     self.assertIn("run-shell %s/current/onebar.tmux" % self.data, p.stdout)
     self.assertIn("set -g @plugin 'WernerVdM97/tmux-onebar'", p.stdout)
     self.assertIn("onebar doctor", p.stdout)
+    self.assertIn("mouse", p.stdout)
 
   def test_a_second_run_changes_nothing(self):
     self.run_install()
