@@ -228,10 +228,10 @@ class ErrorTest(TileBase):
     self.assertIn("cannot read", t.error)
 
   def test_the_palette_decides_what_a_colour_is(self):
-    # a name the palette file knows only as input (mauve) is still not a colour name
+    # a name in the palette file that is not ours is still not a colour name
     pal = os.path.join(self.dir, "p.env")
     with open(pal, "w") as f:
-      f.write("mauve=#010203\npurple=#040506\n")
+      f.write("mauve=#010203\nbg=#040506\nfg=#070809\n")
     self.ok("tile=1\ncolor=purple\n", pre="pal_load '%s'" % pal)
     self.bad("tile=1\ncolor=mauve\n", "unknown colour", pre="pal_load '%s'" % pal)
 

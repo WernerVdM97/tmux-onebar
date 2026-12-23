@@ -108,42 +108,54 @@ class FileTest(unittest.TestCase):
     t = table(env={"ONEBAR_PALETTE": a}, load="pal_load '%s'" % b)
     self.assertEqual(t["green"], "#00aa00")
 
-  def test_catppuccin_names_feed_hues_and_roles(self):
-    path = self.file("mauve=#111111\nflamingo=#222222\npeach=#333333\ncrust=#444444\n")
+  def test_a_role_the_file_leaves_out_follows_its_hue(self):
+    path = self.file("orange=#010101\ngreen=#020202\nyellow=#030303\nred=#040404\ncyan=#050505\n"
+                     "fg_mute=#060606\nbg_sunk=#070707\n")
     t = table(load="pal_load '%s'" % path)
-    self.assertEqual((t["purple"], t["coral"], t["orange"], t["accent"], t["on_accent"]),
-                     ("#111111", "#222222", "#333333", "#333333", "#444444"))
+    self.assertEqual([t[n] for n in "accent ok warn error info muted on_accent".split()],
+                     ["#0%d0%d0%d" % (i, i, i) for i in range(1, 8)])
 
-  def test_our_names_beat_catppuccin_names_for_the_same_slot(self):
-    path = self.file("mauve=#111111\npurple=#999999\npeach=#333333\naccent=#777777\n")
+  def test_a_role_in_the_file_beats_its_hue_and_the_rest_stays_built_in(self):
+    t = table(load="pal_load '%s'" % self.file("accent=#777777\norange=#333333\n"))
+    self.assertEqual((t["accent"], t["orange"]), ("#777777", "#333333"))
+    self.assertEqual((t["info"], t["on_accent"]), (MOCHA["info"], MOCHA["on_accent"]))
+
+  def test_a_catppuccin_file_is_left_alone_and_points_to_huemax(self):
+    latte = self.file("red=#d20f39\nsky=#04a5e5\nbase=#eff1f5\ntext=#4c4f69\naccent=#1e66f5\nmode=light\n")
+    for path in (os.path.join(FIX, "catppuccin-mocha.env"), latte):
+      with self.subTest(path=path):
+        load = "pal_load '%s'" % path
+        self.assertEqual(table(load=load), MOCHA)
+        out = pal(load + '; echo "$PAL_SOURCE $PAL_MODE [$PAL_UNKNOWN]"; echo "$PAL_ERROR"')[1].splitlines()
+        self.assertEqual(out[0], "built-in dark []")
+        self.assertIn(path + " has Catppuccin's colour names, which huemax reads", out[1])
+
+  def test_one_catppuccin_name_does_not_make_it_a_catppuccin_file(self):
+    for name in ("text", "base", "mauve", "peach", "crust"):
+      with self.subTest(name=name):
+        path = self.file("bg=#000000\nred=#010101\norange=#020202\n%s=#030303\n" % name)
+        want = dict(MOCHA, bg="#000000", red="#010101", error="#010101", orange="#020202", accent="#020202")
+        self.assertEqual(table(load="pal_load '%s'" % path), want)
+        out = pal("pal_load '%s'; echo \"$PAL_SOURCE [$PAL_UNKNOWN] $PAL_ERROR\"" % path)[1]
+        self.assertEqual(out, "%s [%s] \n" % (path, name))
+
+  def test_catppuccin_accents_without_base_and_text_are_read_for_the_names_we_share(self):
+    path = self.file("red=#010101\nsky=#020202\nmauve=#030303\npeach=#040404\n")
+    want = dict(MOCHA, red="#010101", error="#010101", sky="#020202")
+    self.assertEqual(table(load="pal_load '%s'" % path), want)
+    self.assertEqual(pal("pal_load '%s'; echo $PAL_UNKNOWN $PAL_ERROR" % path)[1], "mauve peach\n")
+
+  def test_our_bg_and_fg_make_it_our_file(self):
+    path = self.file("bg=#000000\nfg=#ffffff\nbase=#111111\ntext=#111111\nsky=#222222\n")
     t = table(load="pal_load '%s'" % path)
-    self.assertEqual((t["purple"], t["accent"], t["orange"]), ("#999999", "#777777", "#333333"))
-
-  def test_bar_feeds_bg_sunk_and_mantle_is_the_fallback(self):
-    with_bar = table(load="pal_load '%s'" % self.file("bar=#1c1c1c\nmantle=#181818\n"))
-    without = table(load="pal_load '%s'" % self.file("mantle=#181818\n", "q.env"))
-    self.assertEqual((with_bar["bg_sunk"], without["bg_sunk"]), ("#1c1c1c", "#181818"))
-
-  def test_a_direct_bg_sunk_beats_bar(self):
-    path = self.file("bar=#1c1c1c\nbg_sunk=#050505\n")
-    self.assertEqual(table(load="pal_load '%s'" % path)["bg_sunk"], "#050505")
-
-  def test_the_vault_palette_format_parses(self):
-    t = table(load="pal_load '%s'" % os.path.join(FIX, "catppuccin-mocha.env"))
-    want = dict(MOCHA)
-    want["bg_sunk"] = "#1c1c1c"
-    self.assertEqual(t, want)
+    self.assertEqual((t["bg"], t["purple"], t["sky"], t["cyan"]), ("#000000", MOCHA["purple"], "#222222", MOCHA["cyan"]))
+    self.assertEqual(pal("pal_load '%s'; echo $PAL_UNKNOWN $PAL_ERROR" % path)[1], "base text\n")
 
   def test_the_omarchy_quoted_style_and_our_names(self):
     t = table(load="pal_load '%s'" % os.path.join(FIX, "ours.env"))
     self.assertEqual((t["red"], t["cyan"], t["purple"], t["accent"], t["bg"], t["fg"]),
                      ("#aa0000", "#00aaaa", "#8800cc", "#ff8800", "#ffffff", "#111111"))
-    # with no Catppuccin-only key in the file, `sky` is our sky hue
     self.assertEqual(t["sky"], "#0099ff")
-
-  def test_sky_is_catppuccins_when_the_file_is_a_catppuccin_one(self):
-    t = table(load="pal_load '%s'" % self.file("sky=#010101\nbase=#020202\n"))
-    self.assertEqual((t["cyan"], t["sky"]), ("#010101", MOCHA["sky"]))
 
   def test_unknown_keys_are_ignored_and_listed(self):
     rc, out, _ = pal("pal_load '%s'; echo $PAL_UNKNOWN" % os.path.join(FIX, "ours.env"))
@@ -263,7 +275,7 @@ class OtherBashTest(unittest.TestCase):
     modern = [b for b in found if self.major(b) >= 4]
     if not modern:
       self.skipTest("no bash 4 or 5 installed")
-    path = os.path.join(FIX, "catppuccin-mocha.env")
+    path = os.path.join(FIX, "ours.env")
     for b in found:
       got = table(load="pal_load '%s'" % path, bash=b)
       self.assertEqual(got, table(load="pal_load '%s'" % path), b)

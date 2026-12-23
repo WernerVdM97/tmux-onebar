@@ -23,8 +23,8 @@ None open.
 
 ## Palette and theme (phase 5)
 
-- [ ] Palette input adapters. Decision 9: `sky` is Catppuccin's sapphire, so a palette with any Catppuccin-only key is read as Catppuccin and its `sky` maps to `cyan`. This is temporary until the adapters exist (`lib/palette.sh`)
-- [ ] Recolour from the 16 hues plus roles throughout (review F4)
+- [x] Palette input adapters. They are huemax's: onebar reads its own names only, the `sky` rule is gone, and `onebar doctor` points a Catppuccin file to huemax
+- [x] Recolour from the 16 hues plus roles throughout. "Review F4" was about swarmdeck's dashboard and is fixed there; here only `lib/palette.sh` still had Catppuccin's names
 
 ## Left behind on purpose
 

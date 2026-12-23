@@ -108,13 +108,11 @@ Tiles and tabs name colours, never hex: 16 hues (`red coral orange amber yellow 
 
 The bar takes its colours at rebuild. `huemax set` runs `onebar rebuild` itself, so it needs no hook; delete the `50-onebar` hook if you added one. After editing a palette file by hand, run `onebar rebuild`.
 
-A palette file has one `name=#rrggbb` per line (`name = "#rrggbb"` also works, as in Omarchy's `colors.toml`), `#` comments, and an optional `mode=dark|light`. Keys can be our hue and role names or Catppuccin names. Unknown keys are ignored (`onebar doctor` lists them); a file that cannot be read falls back to the built-in table, and doctor says so. A missing hue or role keeps its built-in value.
+A palette file has one `name=#rrggbb` per line (`name = "#rrggbb"` also works), `#` comments, and an optional `mode=dark|light`. The keys are the names above. Unknown keys are ignored (`onebar doctor` lists them); a file that cannot be read falls back to the built-in table, and doctor says so.
 
-Hue to Catppuccin: `red` red, `coral` flamingo, `orange` peach, `yellow` yellow, `green` green, `teal` teal, `cyan` sky, `sky` sapphire, `blue` blue, `indigo` lavender, `purple` mauve, `pink` pink, `rose` maroon. `amber`, `lime` and `magenta` have no Catppuccin colour and use fixed values (`#facb97`, `#d8e29d`, `#e4b3ee`). Roles: `bg_sunk` is `bar` when set, else mantle; `bg` base; `surface_1`..`surface_3` surface0..surface2; `border` overlay0; `fg` text; `fg_dim` subtext0; `fg_mute` and `muted` overlay1; `fg_faint` overlay0; `on_accent` crust; `accent` peach; `ok` green; `warn` yellow; `error` red; `info` sapphire.
+A missing name keeps its built-in value, but a role follows its hue when the file has that: `accent` is `orange`, `ok` `green`, `warn` `yellow`, `error` `red`, `info` `cyan`, `muted` `fg_mute` and `on_accent` `bg_sunk`.
 
-### The `sky` clash
-
-Catppuccin has a colour called `sky`, but our `sky` hue is Catppuccin's sapphire (our `cyan` is Catppuccin's sky). A palette file saying `sky=#...` is ambiguous, so onebar decides by the rest of the file. If the file contains any key only Catppuccin uses (`rosewater flamingo mauve maroon peach sapphire lavender text subtext0 subtext1 overlay0 overlay1 overlay2 surface0 surface1 surface2 base mantle crust bar`), its `sky` is read as Catppuccin's sky and feeds `cyan`. Otherwise `sky` is our hue and feeds `sky`. A Catppuccin file therefore keeps its own meaning, and a file that only uses our names (or any other theme's) is never misread.
+Palettes with other names, such as Catppuccin's (`mauve`, `surface0`), Omarchy's or base16, are [huemax's to translate](https://github.com/WernerVdM97/hue-maxxing/blob/main/docs/themes.md#palettes-from-elsewhere): save the file as `~/.config/huemax/themes/<name>/colors.toml` (`base16.yaml` for a base16 scheme), run `huemax set <name>` and remove `@onebar_palette`. onebar used to read Catppuccin's names itself. It now leaves a file with both `base` and `text` alone, uses the built-in table, and `onebar doctor` says so.
 
 ## Tmux options onebar owns
 
@@ -135,5 +133,5 @@ Catppuccin has a colour called `sky`, but our `sky` hue is Catppuccin's sapphire
 | `onebar rebuild` | read every tile and rewrite the bar. Run after adding or editing a tile. |
 | `onebar rows` | re-pick the status row count from the attached clients; rebuilds when you have bound `MouseDown1Status` since the last rebuild |
 | `onebar list` | tiles found, where from (`bundled`, `registry`, `plugin`, `provider`, `user`) and whether they are on, off or skipped |
-| `onebar doctor` | skipped tiles and why, the tmux version, the palette, clickable tiles and what keeps them from working, foreign jobs. Exits 1 when a tile is skipped, tmux is too old, the palette cannot be read, or a colour option is not a role, a hue or `#rrggbb`. On a terminal each label is coloured from the `ok`, `warn`, `error` and `muted` roles: green when fine, yellow for notes such as unknown keys, red for whatever makes it exit 1, muted for registry tools that are not installed. Piped or with `NO_COLOR` set it prints plain text. |
+| `onebar doctor` | skipped tiles and why, the tmux version, the palette, clickable tiles and what keeps them from working, foreign jobs. Exits 1 when a tile is skipped, tmux is too old, the palette cannot be read or is Catppuccin's own, or a colour option is not a role, a hue or `#rrggbb`. On a terminal each label is coloured from the `ok`, `warn`, `error` and `muted` roles: green when fine, yellow for notes such as unknown keys, red for whatever makes it exit 1, muted for registry tools that are not installed. Piped or with `NO_COLOR` set it prints plain text. |
 | `onebar --version` | print the version |
