@@ -322,6 +322,17 @@ class DoctorTest(RegistryBase):
     self.assertEqual(rc, 1)
     self.assertIn("built-in (palette file not readable:", out)
 
+  def test_a_catppuccin_palette_points_to_huemax_here_and_not_in_the_bar(self):
+    path = self.write("mocha.env", "base=#1e1e2e\nmauve=#cba6f7\n")
+    h.tmux("set", "-g", "@onebar_palette", path)
+    self.tile("one", "icon=A\n")
+    self.build()
+    rc, out, err = self.onebar("doctor")
+    self.assertEqual(rc, 1)
+    self.assertIn("palette   built-in (%s has Catppuccin's colour names, which huemax reads: https://" % path, out)
+    for scope in ("-g", "-gw", ""):
+      self.assertNotIn("huemax", h.tmux("show", *filter(None, [scope])))
+
   def test_foreign_jobs_are_listed(self):
     h.tmux("set", "-g", "status-right", "#(echo save; true)")
     self.build()
