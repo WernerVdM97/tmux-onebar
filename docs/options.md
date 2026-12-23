@@ -67,7 +67,7 @@ Every tile key is in [tiles.md](tiles.md).
 | --- | --- | --- |
 | `@onebar_click` | `on` | `off` makes no tile clickable and gives the mouse key back. At rebuild. |
 
-A tile with a [`click` key](tiles.md#clicks) runs a command when it is clicked. tmux only sees clicks with `set -g mouse on`, which is off by default. onebar does not turn it on, because it also changes how you scroll and select text; when it is off, `onebar doctor` prints a line to paste that turns it on now and adds it to the config file tmux loaded. It also needs tmux 3.4, the first with mouse ranges that carry a name.
+A tile with a [`click` key](tiles.md#clicks) runs a command when it is clicked. tmux only sees clicks with `set -g mouse on`, which is off by default before tmux 3.8. onebar does not turn it on, because it also changes how you scroll and select text; when it is off, `onebar doctor` prints a line to paste that turns it on now and adds it to the config file tmux loaded. It also needs tmux 3.4, the first with mouse ranges that carry a name.
 
 tmux sends a click on such a tile and a click on a tab to the same key, `MouseDown1Status`. onebar binds it once a tile has a `click`, and only while it still holds tmux's default, which stays in place for everything that is not a clickable tile. When the last such tile goes, the default comes back. The wheel and the right button on the status line get the same care: tmux's defaults for them (previous and next window, the window menu) keep working on the tabs and do nothing on a clickable tile, as on any other tile. A binding of your own on one of those keys is not touched and does see a clickable tile; a `...StatusRight` or `...StatusLeft` one does not, because tmux counts the tile as a place of its own.
 

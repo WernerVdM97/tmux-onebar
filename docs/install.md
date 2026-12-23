@@ -62,7 +62,7 @@ onebar owns `status-left`, `status-right`, `status-format[0..1]` and the window 
 
 ## The mouse
 
-Tiles can be clicked, and so can tabs, once tmux has the mouse on. It is off by default and onebar leaves that to you, because it also changes scrolling and text selection:
+Tiles can be clicked, and so can tabs, once tmux has the mouse on. It is off by default before tmux 3.8 and onebar leaves that to you, because it also changes scrolling and text selection:
 
 ```tmux
 set -g mouse on

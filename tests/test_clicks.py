@@ -499,6 +499,7 @@ class MouseTest(ClickBase):
         break
       time.sleep(0.2)
     self.assertEqual(rc, 0, err)
+    h.tmux("set", "-g", "mouse", "off")  # tmux 3.8 starts with it on
     self.tile("one", "text=first\nclick=set -g @hit one\n")
     self.run_plugin()
     return paths
@@ -567,7 +568,6 @@ class MouseTest(ClickBase):
 
   def test_a_config_that_turns_it_on(self):
     self.server(("tmux.conf", "set -g mouse off\nset -g mouse on # not mouse off\n# set -g mouse off\nbind m set -g mouse off\n"))
-    h.tmux("set", "-g", "mouse", "off")
     why, line = self.advice()
     self.assertEqual(why, "~/tmux.conf turns it on in line 2, so only this server needs it:")
     self.assertEqual(line, "tmux set -g mouse on")
