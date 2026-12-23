@@ -60,10 +60,18 @@ removes the version folder, `current` and the `onebar` link (and `~/.local/bin` 
 
 onebar owns `status-left`, `status-right`, `status-format[0..1]` and the window formats. Load it after plugins that write those, and before tmux-continuum: onebar keeps any `#(...)` it finds in the current `status-right` (continuum's save job) and re-appends it, but only the ones that exist when it rebuilds.
 
+## The mouse
+
+Tiles can be clicked, and so can tabs, once tmux has the mouse on. It is off by default and onebar leaves that to you, because it also changes scrolling and text selection:
+
+```tmux
+set -g mouse on
+```
+
 ## Check it
 
 ```sh
 onebar doctor
 ```
 
-prints the tmux version against the minimum, the palette source, the tiles loaded and skipped (with the reason) and any foreign jobs kept.
+prints the tmux version against the minimum, the palette source, the tiles loaded and skipped (with the reason), whether tiles can be clicked and any foreign jobs kept.

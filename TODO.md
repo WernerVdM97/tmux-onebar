@@ -14,7 +14,7 @@ None open.
 
 ## swarmdeck integration
 
-- [ ] Click the swd tile to open the dashboard. The tile needs a `#[range=user|swd]` in onebar's tile render (`lib/tile.sh`); its clicks arrive as `MouseDown1Status`, and the dotfiles' `switch-client -t =` breaks inside an `if` (the `MouseDown1Status` binding in their `.tmux.conf`). Probe on a throwaway server whether tab clicks survive an explicit target in the else branch; otherwise double-click or right-click on the tile; otherwise bind all of status-right
+- [ ] Click the swd tile to open the dashboard. onebar's half is done: a tile sets `click=<tmux command>` (`docs/tiles.md`). swarmdeck's tile still has to print that line (`swd integration onebar`); then add it to the example in `docs/integrations.md`
 - [ ] Check the swd tile and tab icons on a narrow client (62 columns over a phone SSH client): plain tier, the tab icon plain fallback and `prefix a` popup with taps (swarmdeck's probes 5 and 6)
 
 ## Release and channels

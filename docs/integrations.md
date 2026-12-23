@@ -28,6 +28,16 @@ A provider tile beats a registry tile of the same name, and the user's own `~/.c
 
 If your tool is a tmux plugin, put the tile in `tiles/<tool>.tile` in the plugin. onebar reads `${TMUX_PLUGIN_MANAGER_PATH:-~/.tmux/plugins}/*/tiles/`.
 
+## Clicks
+
+Give the tile a `click` ([tiles.md](tiles.md#clicks)) and it does something when clicked. Do not bind a mouse key from your tool: onebar has one binding for all tiles and leaves tab clicks and the user's own bindings intact.
+
+```ini
+click=display-popup -E -w 90% -h 90% lidless
+```
+
+Put the whole command in the tile rather than in an option that another file sets. Then it works whichever of the two was installed or loaded first. An older onebar ignores the key and still shows the tile.
+
 ## Tab content
 
 If your tool knows something about a window, set window options and onebar styles them (see [options.md](options.md) for the fallbacks):
