@@ -13,6 +13,10 @@
 # a tab's format is the tab's own window. A picker or a clock is not copy mode.
 MU_COND='#{&&:#{!=:#{@onebar_copy_mute},off},#{W:,#{||:#{==:#{pane_mode},copy-mode},#{==:#{pane_mode},view-mode}}}}'
 
+# Every #[...] but the mouse ranges, so a tile can be clicked while the bar is muted. (No lookahead
+# in a POSIX pattern, hence the spelling out of "not `ra` and not `nora`".)
+MU_STYLES='#\[([^]rn]|r[^]a]|n[^]o]|no[^]r]|nor[^]a])[^]]*\]'
+
 # REPLY = a format showing $1 normally and its muted text while MU_COND holds.
 # $2 = on_accent hex, $3 = "bold" for a current tab.
 mu_wrap() {
@@ -22,7 +26,7 @@ mu_wrap() {
     pre="$pre#[bold]"
     post="#[nobold]"
   fi
-  REPLY="#{?$MU_COND,$pre#{s/#\\[[^]]*\\]//:$src}$post,$src}"
+  REPLY="#{?$MU_COND,$pre#{s/$MU_STYLES//:$src}$post,$src}"
 }
 
 # tmux names an automatic window after its focused pane, and `[tmux]` in any mode, so its tab

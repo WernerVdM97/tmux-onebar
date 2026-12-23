@@ -72,6 +72,44 @@ _cm_tag() {
   fi
 }
 
+# The clicks line. Whoever turned clicks off or bound the key meant to, so it is never a problem.
+_cm_clicks() {
+  cl_state
+  case $CL_STATE in
+    none)
+      _cm_tag "$CM_OK" clicks 10
+      printf 'no clickable tiles\n'
+      return 0
+      ;;
+    off)
+      _cm_tag "$CM_MUTE" clicks 10
+      printf 'off (@onebar_click)\n'
+      return 0
+      ;;
+    old)
+      _cm_tag "$CM_WARN" clicks 10
+      if [ -n "$CL_VERSION" ]; then
+        printf 'need tmux %s or newer (the server is %s): %s\n' "$CL_MIN_TMUX" "$CL_VERSION" "$CL_NAMES"
+      else
+        printf 'no tmux server to check them on: %s\n' "$CL_NAMES"
+      fi
+      return 0
+      ;;
+    user)
+      _cm_tag "$CM_WARN" clicks 10
+      printf 'off, MouseDown1Status has a binding of your own. To click %s too, bind it like this and rebuild:\n' "$CL_NAMES"
+      cl_line
+      printf '  %s\n' "$REPLY"
+      ;;
+    on)
+      _cm_tag "$([ "$(ob_opt mouse)" = on ] && printf %s "$CM_OK" || printf %s "$CM_WARN")" clicks 10
+      printf '%s\n' "$CL_NAMES"
+      [ "$CL_OWNER" != default ] || printf '  MouseDown1Status is still tmux'\''s own: run onebar rebuild\n'
+      ;;
+  esac
+  [ "$(ob_opt mouse)" = on ] || printf '  the mouse is off, so tmux sees no clicks: set -g mouse on\n'
+}
+
 ob_doctor() {
   local problems=0 name source reason line count skipped=0 tone
   _cm_load
@@ -151,6 +189,8 @@ EOF2
   done <<EOF2
 ${OB_DISC_SKIPS#$'\n'}
 EOF2
+
+  _cm_clicks
 
   # kept jobs are working as meant, so foreign is never a problem
   jb_foreign "$(ob_opt status-right)"

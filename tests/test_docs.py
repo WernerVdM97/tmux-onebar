@@ -44,7 +44,7 @@ class DocsTest(unittest.TestCase):
   def test_every_key_the_parser_knows_is_documented(self):
     with open(os.path.join(ROOT, "docs", "tiles.md")) as f:
       text = f.read()
-    for key in "tile rank side icon color text plain when requires min_cols state job every".split():
+    for key in "tile rank side icon color text plain when requires min_cols state job every click".split():
       self.assertRegex(text, r"(?m)^\| .*`%s`" % key, key)
 
   def test_every_option_the_code_reads_is_documented(self):
@@ -53,6 +53,7 @@ class DocsTest(unittest.TestCase):
       with open(p) as f:
         docs += f.read()
     for opt in ("@onebar_wrap", "@onebar_narrow_cols", "@onebar_icons", "@onebar_copy_mute",
+                "@onebar_click", "@onebar_clicked",
                 "@onebar_prompt_bar", "@onebar_palette", "@onebar_tab_icon", "@onebar_tab_icon_plain", "@onebar_tab_text",
                 "@onebar_tab_note", "@onebar_tab_narrow_cols", "@onebar_vitals", "@onebar_clock_side",
                 "@onebar_version", "ONEBAR_PALETTE"):

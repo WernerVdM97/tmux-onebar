@@ -11,6 +11,7 @@
 . "$(dirname "${BASH_SOURCE[0]}")/palette.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/tile.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/discover.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/clicks.sh"
 
 RD_ARGS=()
 RD_SET=""
@@ -112,10 +113,11 @@ _rd_pick() {
 }
 
 # One group item: the block behind the tile's live conditions, the gap on one side.
-# $1 name, $2 prefix (t|n), $3 gap (before|after)
+# $1 name, $2 prefix (t|n), $3 gap (before|after), $4 the mouse range the group sits in (left|right|none)
 rd_item() {
   local name="$1" prefix="$2" gap="$3" body min
   _rd_pick "$name" "$prefix"
+  cl_wrap "$name" "$REPLY" "$4"
   if [ "$gap" = before ]; then body=" $REPLY"; else body="$REPLY "; fi
   if tile_get state; then body="#{?#{!=:#{E:@onebar__s_$name},},$body,}"; fi
   if tile_get min_cols; then
@@ -151,6 +153,7 @@ rd_load_tiles() {
   RD_SKIPPED=""
   RD_NOTES=""
   RD_LIST=""
+  CL_NAMES=""
   ob_discover
   while IFS=$'\t' read -r name source path; do
     [ -n "$name" ] || continue
@@ -163,6 +166,9 @@ rd_load_tiles() {
       continue
     fi
     [ -z "$TL_UNKNOWN" ] || RD_NOTES="$RD_NOTES"$'\n'"$name"$'\t'"$source"$'\t'"unknown keys ignored: $TL_UNKNOWN"
+    if tile_get click && [ -n "$REPLY" ] && ! cl_add "$name" "$REPLY"; then
+      RD_NOTES="$RD_NOTES"$'\n'"$name"$'\t'"$source"$'\t'"click ignored: $REPLY"
+    fi
     _rd_safe "$name"
     printf -v "RD_R_$REPLY" '%s' "$TL_REC"
     printf -v "RD_S_$REPLY" '%s' "$TL_STATES"
@@ -184,16 +190,16 @@ rd_side_names() {
   printf '%s' "$RD_LIST" | grep -E "^($side) " | LC_ALL=C sort $order -k3,3 | cut -d' ' -f3
 }
 
-# $1 side (or "a|b"), $2 asc|desc, $3 prefix (t|n), $4 gap. REPLY = the group format.
+# $1 side (or "a|b"), $2 asc|desc, $3 prefix (t|n), $4 gap, $5 mouse range. REPLY = the group format.
 rd_group() {
-  local side="$1" dir="$2" prefix="$3" gap="$4" name out="" ref
+  local side="$1" dir="$2" prefix="$3" gap="$4" range="$5" name out="" ref
   RD_GROUP_NAMES=""
   for name in $(rd_side_names "$side" "$dir"); do
     _rd_safe "$name"
     ref="RD_HAS_${REPLY}_$prefix"
     [ -n "${!ref}" ] || continue
     rd_use_tile "$name"
-    rd_item "$name" "$prefix" "$gap"
+    rd_item "$name" "$prefix" "$gap" "$range"
     out="$out$REPLY"
     RD_GROUP_NAMES="$RD_GROUP_NAMES${RD_GROUP_NAMES:+ }$name"
   done

@@ -61,6 +61,24 @@ onebar sets `message-style`, `message-command-style` and `message-format` only w
 
 Every tile key is in [tiles.md](tiles.md).
 
+## Clicks
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `@onebar_click` | `on` | `off` makes no tile clickable and gives the mouse key back. At rebuild. |
+
+A tile with a [`click` key](tiles.md#clicks) runs a command when it is clicked. tmux only sees clicks with `set -g mouse on`, which is off by default. onebar does not turn it on, because it also changes how you scroll and select text; `onebar doctor` says when it is off. It also needs tmux 3.4, the first with mouse ranges that carry a name.
+
+tmux sends a click on such a tile and a click on a tab to the same key, `MouseDown1Status`. onebar binds it once a tile has a `click`, and only while it still holds tmux's default, which stays in place for everything that is not a clickable tile. When the last such tile goes, the default comes back.
+
+If you bound (or unbound) `MouseDown1Status` yourself, onebar leaves it alone and no tile is clickable. `onebar doctor` prints the line that has both, with your command in the last braces:
+
+```tmux
+bind -T root MouseDown1Status if -F '#{E:@onebar_clicked}' { run -C '#{E:@onebar_clicked}' } { your-command }
+```
+
+`@onebar_clicked` is a format: the command of the clicked tile, or empty. Put the line in `tmux.conf` before onebar loads, or run `onebar rebuild` after it.
+
 ## Tabs
 
 | Window option | Meaning |
@@ -78,7 +96,7 @@ Each option falls back on its own. None set gives the index block and the window
 | --- | --- | --- |
 | `@onebar_tab_narrow_cols` | `63` | below this client width tabs use `@onebar_tab_icon_plain` (none when unset, never a Nerd Font glyph) |
 
-The tab shape: an index block (`on_accent` on the tab's colour), then the icon, title and note. The current tab is `accent` and bold; the others are `fg_mute`. A window that rang the bell is drawn reversed until you visit it: each colour becomes a block with one space on both sides, so the tab grows by a cell for each icon and for the note. Activity alone is not marked. Clicking the session block opens the session picker (`MouseDown1StatusLeft` is bound to `choose-tree -Zs`). Clicks on tabs stay tmux's own.
+The tab shape: an index block (`on_accent` on the tab's colour), then the icon, title and note. The current tab is `accent` and bold; the others are `fg_mute`. A window that rang the bell is drawn reversed until you visit it: each colour becomes a block with one space on both sides, so the tab grows by a cell for each icon and for the note. Activity alone is not marked. Clicking the session block opens the session picker (`MouseDown1StatusLeft` is bound to `choose-tree -Zs`, whatever `@onebar_click` says). Clicks on tabs stay tmux's own.
 
 ## Colour and the palette
 
@@ -100,7 +118,7 @@ Catppuccin has a colour called `sky`, but our `sky` hue is Catppuccin's sapphire
 
 ## Tmux options onebar owns
 
-`status-left`, `status-right`, `status-style`, `status-format[0]`, `status-format[1]`, `window-status-format`, `window-status-current-format`, `window-status-bell-style`, `window-status-activity-style` and each session's `status`. `status-left-length` and `status-right-length` are raised to 100 and 200 only while they are still tmux's defaults (10 and 40), `automatic-rename-format` is changed only from its default (see [Copy mode](#copy-mode)), and so are `message-style`, `message-command-style` and `message-format` (see [Prompts and messages](#prompts-and-messages)). `window-status-separator` and the tab click bindings are left alone. A `#(...)` that onebar did not write is kept in `status-right`.
+`status-left`, `status-right`, `status-style`, `status-format[0]`, `status-format[1]`, `window-status-format`, `window-status-current-format`, `window-status-bell-style`, `window-status-activity-style` and each session's `status`. `status-left-length` and `status-right-length` are raised to 100 and 200 only while they are still tmux's defaults (10 and 40), `automatic-rename-format` is changed only from its default (see [Copy mode](#copy-mode)), and so are `message-style`, `message-command-style` and `message-format` (see [Prompts and messages](#prompts-and-messages)). `window-status-separator` is left alone, and `MouseDown1Status` changes only as [Clicks](#clicks) says. A `#(...)` that onebar did not write is kept in `status-right`.
 
 ## Environment
 
@@ -117,5 +135,5 @@ Catppuccin has a colour called `sky`, but our `sky` hue is Catppuccin's sapphire
 | `onebar rebuild` | read every tile and rewrite the bar. Run after adding or editing a tile. |
 | `onebar rows` | re-pick the status row count from the attached clients |
 | `onebar list` | tiles found, where from (`bundled`, `registry`, `plugin`, `provider`, `user`) and whether they are on, off or skipped |
-| `onebar doctor` | skipped tiles and why, the tmux version, the palette, foreign jobs. Exits 1 when a tile is skipped, tmux is too old, the palette cannot be read, or a colour option is not a role, a hue or `#rrggbb`. On a terminal each label is coloured from the `ok`, `warn`, `error` and `muted` roles: green when fine, yellow for notes such as unknown keys, red for whatever makes it exit 1, muted for registry tools that are not installed. Piped or with `NO_COLOR` set it prints plain text. |
+| `onebar doctor` | skipped tiles and why, the tmux version, the palette, clickable tiles and what keeps them from working, foreign jobs. Exits 1 when a tile is skipped, tmux is too old, the palette cannot be read, or a colour option is not a role, a hue or `#rrggbb`. On a terminal each label is coloured from the `ok`, `warn`, `error` and `muted` roles: green when fine, yellow for notes such as unknown keys, red for whatever makes it exit 1, muted for registry tools that are not installed. Piped or with `NO_COLOR` set it prints plain text. |
 | `onebar --version` | print the version |

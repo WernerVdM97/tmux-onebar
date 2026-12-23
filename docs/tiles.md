@@ -44,6 +44,7 @@ A tile of the same name in a later source replaces the earlier one, even if the 
 | `state` | a tmux format giving a state word. Empty hides the tile. |
 | `icon.<state>`, `color.<state>`, `text.<state>` | overrides for one state word |
 | `job`, `every` | a command run at most once per `every` seconds. `job` needs `every`. |
+| `click` | a tmux command run when the tile is clicked, see [Clicks](#clicks) |
 
 ## Shape
 
@@ -65,6 +66,27 @@ every=10
 ```
 
 onebar writes one guarded `#()` per tile into `status-right`. A `#()` is rerun on every refresh, so an unguarded job that publishes an option would re-trigger itself; the guard keeps a stamp option (`@onebar_job_<name>_at`) and runs the job at most once per `every` seconds, including under `refresh-client -S` storms. A job must not refresh the client or write options other than its own data; its output is discarded. A tile switched off runs no job.
+
+## Clicks
+
+`click` makes a tile clickable. It holds what you would write after `bind-key <key>`, on one line, and needs no binding of your own:
+
+```ini
+click=display-popup -E -w 80% -h 80% htop
+```
+
+- It is a tmux command. For a shell command use `run-shell -b '...'`, for several put `;` between them.
+- It runs for the client that was clicked, so a popup or a menu opens there and `#{client_width}` is that client's.
+- Formats work where the command takes them, as in a key binding. `display-popup -w` and `-h` do not; wrap the command in `run -C "..."`, which expands all of it first.
+- Text that others control (a pane title, a branch name) does not belong in a `run -C`, where it would be read as part of the command. In a shell command quote it with `#{q:...}`.
+- One command per tile. When it depends on the state, test it in the command: `click=if -F '#{@mytool_up}' 'run-shell -b "mytool stop"' 'run-shell -b "mytool start"'`.
+- `@onebar_<name>_click` replaces it, like any key.
+
+The whole tile takes the click, in every layout and in copy mode; the space around it does not. A hidden tile is not on the bar, so it takes none. Tabs, the session block and the rest of the bar keep their own clicks.
+
+A command that tmux cannot parse, or a name longer than 14 characters, costs the tile its click but not its place on the bar; `onebar doctor` says why.
+
+Clicks need tmux 3.4 or newer and `set -g mouse on`. On an older tmux the tile is drawn as usual and the key does nothing. How onebar takes the mouse key, and what to do when you bound it yourself, is in [options.md](options.md#clicks).
 
 ## Overriding a tile without editing it
 

@@ -72,6 +72,7 @@ ob_rebuild() {
   RB_JOB_NAMES=""
   _rb_main
   _rb_foreign
+  cl_rebuild
 
   for name in $(printf '%s' "$RD_LIST" | cut -d' ' -f3); do
     rd_use_tile "$name"
@@ -82,19 +83,19 @@ ob_rebuild() {
     case $REPLY in right | top-right) rd_tile_blocks "$name" n ;; esac
   done
 
-  rd_group left desc t after
+  rd_group left desc t after left
   left="$REPLY"
   # a wide client keeps top-right tiles on the top row; below the threshold they join the right group
-  rd_group right asc t before
+  rd_group right asc t before right
   right="$REPLY"
-  rd_group 'right|top-right' asc t before
+  rd_group 'right|top-right' asc t before right
   right_all="$REPLY"
-  rd_group 'right|top-right' asc n before
+  rd_group 'right|top-right' asc n before none
   narrow="$REPLY"
-  rd_group top desc t after
+  rd_group top desc t after none
   top="$REPLY"
   top_names="$RD_GROUP_NAMES"
-  rd_group top-right asc t before
+  rd_group top-right asc t before none
   top_right="$REPLY"
   top_names="$top_names${top_names:+${RD_GROUP_NAMES:+ }}$RD_GROUP_NAMES"
   [ -z "$top_names" ] || has_top=1
