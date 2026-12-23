@@ -121,9 +121,8 @@ class FileTest(unittest.TestCase):
     self.assertEqual((t["info"], t["on_accent"]), (MOCHA["info"], MOCHA["on_accent"]))
 
   def test_a_catppuccin_file_is_left_alone_and_points_to_huemax(self):
-    latte = "red=#d20f39\nsky=#04a5e5\n%s=#eff1f5\naccent=#1e66f5\nmode=light\n"
-    for path in [os.path.join(FIX, "catppuccin-mocha.env")] + [
-        self.file(latte % name, name) for name in ("mauve", "peach", "base", "text", "surface0", "crust")]:
+    latte = self.file("red=#d20f39\nsky=#04a5e5\nbase=#eff1f5\ntext=#4c4f69\naccent=#1e66f5\nmode=light\n")
+    for path in (os.path.join(FIX, "catppuccin-mocha.env"), latte):
       with self.subTest(path=path):
         load = "pal_load '%s'" % path
         self.assertEqual(table(load=load), MOCHA)
@@ -131,11 +130,26 @@ class FileTest(unittest.TestCase):
         self.assertEqual(out[0], "built-in dark []")
         self.assertIn(path + " has Catppuccin's colour names, which huemax reads", out[1])
 
+  def test_one_catppuccin_name_does_not_make_it_a_catppuccin_file(self):
+    for name in ("text", "base", "mauve", "peach", "crust"):
+      with self.subTest(name=name):
+        path = self.file("bg=#000000\nred=#010101\norange=#020202\n%s=#030303\n" % name)
+        want = dict(MOCHA, bg="#000000", red="#010101", error="#010101", orange="#020202", accent="#020202")
+        self.assertEqual(table(load="pal_load '%s'" % path), want)
+        out = pal("pal_load '%s'; echo \"$PAL_SOURCE [$PAL_UNKNOWN] $PAL_ERROR\"" % path)[1]
+        self.assertEqual(out, "%s [%s] \n" % (path, name))
+
+  def test_catppuccin_accents_without_base_and_text_are_read_for_the_names_we_share(self):
+    path = self.file("red=#010101\nsky=#020202\nmauve=#030303\npeach=#040404\n")
+    want = dict(MOCHA, red="#010101", error="#010101", sky="#020202")
+    self.assertEqual(table(load="pal_load '%s'" % path), want)
+    self.assertEqual(pal("pal_load '%s'; echo $PAL_UNKNOWN $PAL_ERROR" % path)[1], "mauve peach\n")
+
   def test_our_bg_and_fg_make_it_our_file(self):
-    path = self.file("bg=#000000\nfg=#ffffff\nmauve=#111111\nsky=#222222\n")
+    path = self.file("bg=#000000\nfg=#ffffff\nbase=#111111\ntext=#111111\nsky=#222222\n")
     t = table(load="pal_load '%s'" % path)
     self.assertEqual((t["bg"], t["purple"], t["sky"], t["cyan"]), ("#000000", MOCHA["purple"], "#222222", MOCHA["cyan"]))
-    self.assertEqual(pal("pal_load '%s'; echo $PAL_UNKNOWN $PAL_ERROR" % path)[1], "mauve\n")
+    self.assertEqual(pal("pal_load '%s'; echo $PAL_UNKNOWN $PAL_ERROR" % path)[1], "base text\n")
 
   def test_the_omarchy_quoted_style_and_our_names(self):
     t = table(load="pal_load '%s'" % os.path.join(FIX, "ours.env"))

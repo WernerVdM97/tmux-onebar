@@ -323,7 +323,7 @@ class DoctorTest(RegistryBase):
     self.assertIn("built-in (palette file not readable:", out)
 
   def test_a_catppuccin_palette_points_to_huemax_here_and_not_in_the_bar(self):
-    path = self.write("mocha.env", "base=#1e1e2e\nmauve=#cba6f7\n")
+    path = self.write("mocha.env", "base=#1e1e2e\ntext=#cdd6f4\nmauve=#cba6f7\n")
     h.tmux("set", "-g", "@onebar_palette", path)
     self.tile("one", "icon=A\n")
     self.build()

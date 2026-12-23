@@ -16,10 +16,6 @@ PAL_ROLES="bg_sunk bg surface_1 surface_2 surface_3 border fg fg_dim fg_mute fg_
 PAL_BUILTIN="red:#f38ba8 coral:#f2cdcd orange:#fab387 amber:#facb97 yellow:#f9e2af lime:#d8e29d green:#a6e3a1 teal:#94e2d5 cyan:#89dceb sky:#74c7ec blue:#89b4fa indigo:#b4befe purple:#cba6f7 magenta:#e4b3ee pink:#f5c2e7 rose:#eba0ac bg_sunk:#181825 bg:#1e1e2e surface_1:#313244 surface_2:#45475a surface_3:#585b70 border:#6c7086 fg:#cdd6f4 fg_dim:#a6adc8 fg_mute:#7f849c fg_faint:#6c7086 on_accent:#11111b accent:#fab387 ok:#a6e3a1 warn:#f9e2af error:#f38ba8 info:#74c7ec muted:#7f849c"
 # What a role takes from the file when the file has no value for the role itself, as in huemax
 PAL_ROLE_FROM="accent:orange ok:green warn:yellow error:red info:cyan muted:fg_mute on_accent:bg_sunk"
-# Any of these in a file without our bg and fg says it has Catppuccin's names. Such a file is left
-# alone: red, green or sky from it on our built-in greys would be neither theme.
-PAL_CATPPUCCIN_ONLY="rosewater flamingo mauve maroon peach sapphire lavender text subtext1 subtext0 overlay2 overlay1 overlay0 surface2 surface1 surface0 base mantle crust"
-
 PAL_HUEMAX_DOCS="https://github.com/WernerVdM97/hue-maxxing/blob/main/docs/themes.md#palettes-from-elsewhere"
 
 PAL_SOURCE=""
@@ -75,13 +71,11 @@ _pal_in_file() {
   return 1
 }
 
+# A whole palette in Catppuccin's names, by huemax's rule. It is left alone: red, green or sky from
+# it on our built-in greys would be neither theme.
 _pal_is_catppuccin() {
-  local n
   _pal_in_file bg && _pal_in_file fg && return 1
-  for n in $PAL_CATPPUCCIN_ONLY; do
-    _pal_in_file "$n" && return 0
-  done
-  return 1
+  _pal_in_file base && _pal_in_file text
 }
 
 _pal_apply() {
