@@ -28,8 +28,9 @@ ONEBAR = os.path.join(ROOT, "bin", "onebar")
 
 
 def _sibling(name, marker):
-  """Another repo's checkout next to this one, or None: a plain clone, or `main/` in a repo folder."""
-  for rel in (("..", name), ("..", "..", name, "main")):
+  """Another repo's checkout next to this one, or None: a plain clone, or `base/` or `main/` in a
+  folder of worktrees."""
+  for rel in (("..", name), ("..", "..", name, "base"), ("..", "..", name, "main")):
     path = os.path.normpath(os.path.join(ROOT, *rel))
     if os.path.exists(os.path.join(path, marker)):
       return path
