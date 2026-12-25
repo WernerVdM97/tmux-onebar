@@ -36,7 +36,7 @@ A tile of the same name in a later source replaces the earlier one, even if the 
 | `side` | `left`, `right` (default), `top` or `top-right` |
 | `icon` | the glyph in the icon block, written as `\xHH` byte escapes (`\xf3\xb0\x96\x82`), because a file with raw glyphs breaks easily. A tmux format is allowed after decoding. |
 | `color` | a hue or role name for the icon block, default `accent`. Anything else is a parse error and the tile is skipped. |
-| `text` | tmux format for the text block. May hold `#()`, `#{E:@option}` and strftime codes such as `%H:%M`. |
+| `text` | tmux format for the text block. May hold `#()`, `#{E:@option}`, strftime codes such as `%H:%M` and [styles](#colours-in-the-text). |
 | `plain` | the narrow or no-Nerd-Font variant: shown in the icon block in place of the glyph. With no `plain`, the text goes inside the coloured block instead. |
 | `when` | a tmux condition evaluated live; false hides the tile |
 | `requires` | a command that must be on PATH at rebuild; otherwise the tile is skipped with a reason |
@@ -51,6 +51,20 @@ A tile of the same name in a later source replaces the earlier one, even if the 
 The icon block is `fg=on_accent` on the tile's colour; the text block is `fg` on `surface_1`; the bar strip is `bg_sunk`. Blocks are square with hard edges, with a space of padding each side, and tiles are one space apart. A tile with an icon and no text is just the coloured block; one with text and no icon is just the text block.
 
 The left group runs from the left edge with the highest rank first. The right group sits at the right edge with the highest rank outermost. The `top` group is its own row above the bar, from the left edge. `top-right` tiles sit on that row at the right edge, low rank first, so a higher rank is nearer the edge. The row exists only while one of them is visible. Below `@onebar_narrow_cols` the `top-right` tiles join the right group instead (stacked in their plain form, shed or clipped like `right` tiles), and `top` tiles are dropped.
+
+## Colours in the text
+
+`text` may hold tmux styles. After `fg=`, `bg=`, `us=` or `fill=` in one, `@` and a hue or role name is that colour from the palette, and `@color` is the tile's own colour in its current state:
+
+```ini
+text=#[fg=@color,bold]%H:%M#[nobold]#[fg=@fg_mute] %a %d %b
+```
+
+A name that is neither is an error and the tile is skipped, as with `color`. Styles without an `@` are tmux's own, so `fg=red` is the terminal's red.
+
+Put a condition around the style, not in it: `#{?@up,#[fg=@green],#[fg=@red]}`. Inside, as in `#[fg=#{?@up,...}]`, `@name` is a tmux option.
+
+When the text goes inside the coloured block (see `plain`), the palette colours in it become the block's own, so it stays readable. tmux's own colours stay as they are: do not mix the two in one style.
 
 ## States
 
@@ -108,7 +122,7 @@ Clicks need tmux 3.4 or newer and `set -g mouse on`. On an older tmux the tile i
 | --- | --- | --- |
 | `session` | left | the session name and how many sessions there are (names starting with `_` are not counted). Red while the prefix is held. |
 | `os` | right | the distribution glyph and hostname. Detection is `@onebar_os_id`, published at each rebuild. |
-| `clock` | right | the time (and the date from 130 columns), a sun glyph by day and a moon by night |
+| `clock` | right | the time in the tile's colour (and the date, muted, from 130 columns), a sun glyph by day and a moon by night. The colon flashes when `status-interval` is `1`. |
 | `vitals` | top | cpu and load, memory, disk, throughput, latency and failed units. Off by default: `set -g @onebar_vitals on`. `bin/vitals` publishes the strip from the tile's job. |
 
 Switch any of them off with `@onebar_<name> off`, or replace one by writing a tile of the same name.

@@ -5,6 +5,10 @@
 #   pal_load [file]     build the table (file, else $ONEBAR_PALETTE, else @onebar_palette,
 #                       else the current huemax theme)
 #   pal_resolve NAME    sets REPLY to #rrggbb; returns 1 for a name that is not a hue or role
+#   pal_text TEXT OWN [ON]
+#                       sets REPLY to TEXT with fg=@name (bg, us, fill) in its #[...] styles as
+#                       #rrggbb, @color as OWN; returns 1 with REPLY = a name that is not a hue or
+#                       role. With ON the text sits on OWN: every @name is ON, or OWN behind it
 #
 # Other palettes' names (mauve, nord8) are huemax's to translate, not ours.
 
@@ -150,6 +154,39 @@ pal_resolve() {
   [ -n "$PAL_LOADED" ] || pal_load
   ref="OB_P_$1"
   REPLY="${!ref}"
+}
+
+pal_text() {
+  local open='#[' rest="$1" own="$2" on="${3:-}" out="" style attr name
+  while case $rest in *"$open"*) ;; *) false ;; esac; do
+    out="$out${rest%%"$open"*}$open"
+    rest="${rest#*"$open"}"
+    style="${rest%%"]"*}"
+    rest="${rest#"$style"}"
+    while case $style in *=@*) ;; *) false ;; esac; do
+      attr="${style%%=@*}"
+      style="${style#*=@}"
+      out="$out$attr="
+      case $attr in
+        *fg | *bg | *us | *fill) ;;
+        *) out="$out@"; continue ;;
+      esac
+      name="${style%%[, #\}]*}"
+      style="${style#"$name"}"
+      if [ "$name" = color ]; then
+        REPLY="$own"
+      elif ! pal_resolve "$name"; then
+        REPLY="$name"
+        return 1
+      fi
+      if [ -n "$on" ]; then
+        case $attr in *bg | *fill) REPLY="$own" ;; *) REPLY="$on" ;; esac
+      fi
+      out="$out$REPLY"
+    done
+    out="$out$style"
+  done
+  REPLY="$out$rest"
 }
 
 # name=#hex for every hue and role, in spec order.

@@ -8,6 +8,7 @@ from tests import tmuxharness as h
 from tests.test_render import RenderBase, GREEN, RED
 
 SUN, MOON = "\U000f0599", "\U000f0594"
+SKY, FG_MUTE = "#74c7ec", "#7f849c"
 
 
 class BundledBase(RenderBase):
@@ -113,12 +114,35 @@ class ClockTest(BundledBase):
     self.build()
     self.assertIn(SUN, self.opt("@onebar__t_clock"))
     self.assertIn(MOON, self.opt("@onebar__t_clock_night"))
-    self.assertIn("%H:%M", self.opt("@onebar__t_clock"))
 
-  def test_the_date_shows_only_on_a_wide_client(self):
-    self.build(100)
-    text = self.opt("@onebar__t_clock")
-    self.assertIn("#{?#{e|>=:#{client_width},130}, %a %d %b,}", text)
+  def test_the_time_is_bold_in_the_tiles_colour_and_the_date_muted(self):
+    h.tmux("set", "-g", "@onebar_os", "off")
+    self.build(130)
+    self.assertRegex(self.expand("#{E:@onebar__t_clock}"),
+                     r"#\[fg=%s,bold\]\d\d:\d\d#\[nobold\]#\[fg=%s\] \w+ \d\d \w+ #\[default\]$" % (SKY, FG_MUTE))
+    self.width(129)
+    self.assertRegex(self.expand("#{E:@onebar__t_clock}"), r"\d\d:\d\d#\[nobold\] #\[default\]$")
+    h.tmux("set", "-g", "@onebar_clock_color", "red")
+    self.rebuild()
+    self.assertIn("#[fg=%s,bold]" % RED, self.expand("#{E:@onebar__t_clock}"))
+
+  def test_narrow_the_time_is_in_the_blocks_text_colour(self):
+    self.build(62)
+    self.assertRegex(self.expand("#{E:@onebar__n_clock}"),
+                     r"^#\[fg=#11111b,bg=%s\] #\[fg=#11111b,bold\]\d\d:\d\d#\[nobold\] #\[default\]$" % SKY)
+
+  def colons(self):
+    """The colon over three seconds in a row."""
+    seen = {}
+    self.assertTrue(h.wait_for(lambda: seen.update([reversed(self.expand(
+      "#{E:@onebar__n_clock}|%S").split("|"))]) or len(seen) > 2))
+    return {re.search(r"\]\d\d(.)\d\d#", v).group(1) for v in seen.values()}
+
+  def test_the_colon_flashes_only_when_the_bar_redraws_every_second(self):
+    self.build()
+    self.assertEqual(self.colons(), {":"})
+    h.tmux("set", "-g", "status-interval", "1")
+    self.assertEqual(self.colons(), {":", " "})
 
   def test_it_can_move_to_the_top_row(self):
     h.tmux("set", "-g", "@onebar_clock_side", "top")

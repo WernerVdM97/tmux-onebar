@@ -160,6 +160,14 @@ _tl_check_colour() {
   _tl_err "$key: unknown colour '$val'$REPLY"
 }
 
+_tl_check_text() {
+  local key="$1" name
+  pal_text "$2" "" && return 0
+  name="$REPLY"
+  _tl_from "$key"
+  _tl_err "$key: unknown colour '@$name'$REPLY"
+}
+
 _tl_check_int() {
   local key="$1" val="$2" minimum="$3"
   if [[ $val =~ ^-?[0-9]+$ ]] && { [ "$minimum" = any ] || [ "$val" -ge "$minimum" ]; }; then
@@ -193,8 +201,10 @@ _tl_validate() {
   if _tl_get every; then _tl_check_int every "$REPLY" 1; fi
   if _tl_get job && ! _tl_get every; then _tl_err "job: needs every"; fi
   if _tl_get color; then _tl_check_colour color "$REPLY"; fi
+  if _tl_get text; then _tl_check_text text "$REPLY"; fi
   for st in $TL_STATES; do
     if _tl_get "color.$st"; then _tl_check_colour "color.$st" "$REPLY"; fi
+    if _tl_get "text.$st"; then _tl_check_text "text.$st" "$REPLY"; fi
   done
   [ -z "$TL_ERROR" ]
 }

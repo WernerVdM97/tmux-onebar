@@ -59,7 +59,7 @@ _rd_eff() {
 # Wide shows the glyph. Narrow, or @onebar_icons=plain, shows the `plain` word in the icon
 # block, or when there is none the text inside the coloured block, like a single pill.
 rd_block() {
-  local variant="$1" st="$2" icon text plain hex out=""
+  local variant="$1" st="$2" icon text plain hex on="" out=""
   _rd_eff icon "$st"
   icon="$REPLY"
   _rd_eff text "$st"
@@ -70,12 +70,14 @@ rd_block() {
   tile_get plain
   plain="$REPLY"
   if [ "$variant" = narrow ] || [ "$RD_ICONS" = plain ]; then
-    if [ -n "$plain" ]; then
-      icon="$plain"
-    else
-      icon="$text"
-      text=""
-    fi
+    icon="$plain"
+    [ -n "$plain" ] || on="$RD_ON"
+  fi
+  pal_text "$text" "$hex" "$on"
+  text="$REPLY"
+  if [ -n "$on" ]; then
+    icon="$text"
+    text=""
   fi
   [ -z "$icon" ] || out="$out#[fg=$RD_ON,bg=$hex] $icon "
   [ -z "$text" ] || out="$out#[fg=$RD_FG,bg=$RD_S1] $text "

@@ -131,6 +131,57 @@ class PaletteTest(RenderBase):
     self.assertIn("bg=#010203", self.right())
 
 
+class TextColourTest(RenderBase):
+  def test_a_name_with_an_at_sign_is_a_palette_colour(self):
+    path = self.write("p.env", "fg_mute=#010203\n")
+    h.tmux("set", "-g", "@onebar_palette", path)
+    self.tile("demo", "icon=A\ncolor=green\ntext=x#[bold,fg=@fg_mute]y#[bg=@red,fg=blue]z\n")
+    self.build()
+    self.assertEqual(self.right(), " " + block(GREEN, "A", "x#[bold,fg=#010203]y#[bg=%s,fg=blue]z" % RED))
+
+  def test_at_color_is_the_tiles_own_colour_in_its_state(self):
+    self.tile("demo", "icon=A\ncolor=green\ncolor.bad=red\nstate=#{@s}\ntext=#[fg=@color]x\n")
+    h.tmux("set", "-g", "@s", "ok")
+    self.build()
+    self.assertEqual(self.right(), " " + block(GREEN, "A", "#[fg=%s]x" % GREEN))
+    h.tmux("set", "-g", "@s", "bad")
+    self.assertEqual(self.right(), " " + block(RED, "A", "#[fg=%s]x" % RED))
+
+  def test_a_name_may_end_a_condition(self):
+    self.tile("demo", "text=#[#{?@x,fg=@red,fg=@blue}]x\n")
+    self.build()
+    self.assertIn("#[#{?@x,fg=%s,fg=%s}]x" % (RED, BLUE), self.opt("@onebar__t_demo"))
+
+  def test_text_without_a_palette_colour_is_used_as_given_in_every_layout(self):
+    text = ("#[fg=#{?#{m/r:^[0-9]+$,#{@x}},red,blue}]a#[bold,range=user|foo]b#[norange]c##[x]"
+            "#[fg=#{?#{m:*=@home,#{@x}},red,#{@mine}}]d @red =@red")
+    self.tile("demo", "icon=A\ncolor=green\ntext=%s\n" % text)
+    self.build()
+    self.assertIn(" %s #[default]" % text, self.opt("@onebar__t_demo"))
+    self.assertIn(" %s #[default]" % text, self.opt("@onebar__n_demo"))
+
+  def test_inside_the_coloured_block_palette_colours_become_the_blocks_own(self):
+    self.tile("demo", "icon=A\ncolor=green\ntext=#[fg=@color,bold]a#[bg=@red]b#[fg=blue]c\n")
+    self.build(62)
+    want = " #[fg=%s,bg=%s] #[fg=%s,bold]a#[bg=%s]b#[fg=blue]c #[default]" % (ON, GREEN, ON, GREEN)
+    self.assertEqual(self.narrow(), want)
+    h.tmux("set", "-g", "@onebar_icons", "plain")
+    self.rebuild()
+    self.assertEqual(self.right(), want)
+
+  def test_an_unknown_name_skips_the_tile_and_doctor_says_why(self):
+    self.tile("one", "icon=A\ntext=#[fg=@mauve]x\n")
+    self.tile("two", "icon=A\ntext=#[bold,bg=@redX]x\n")
+    self.tile("three", "icon=A\ntext=x\ntext.bad=#[us=@peach]x\n")
+    self.build()
+    self.assertEqual(self.right(), "")
+    rc, out, err = self.onebar("doctor")
+    self.assertEqual(rc, 1)
+    for why in ("text: unknown colour '@mauve'", "text: unknown colour '@redX'",
+                "text.bad: unknown colour '@peach'"):
+      self.assertIn(why, out)
+
+
 class OrderTest(RenderBase):
   def names(self, text):
     return "".join(c for c in text if c in "ABCD")
