@@ -58,6 +58,7 @@ _rd_eff() {
 # REPLY = the block for the loaded tile. $1 = wide|narrow, $2 = state (may be empty).
 # Wide shows the glyph. Narrow, or @onebar_icons=plain, shows the `plain` word in the icon
 # block, or when there is none the text inside the coloured block, like a single pill.
+# A `bare` tile draws its own blocks: its text goes out as it is, without padding or background.
 rd_block() {
   local variant="$1" st="$2" icon text plain hex on="" out=""
   _rd_eff icon "$st"
@@ -67,6 +68,11 @@ rd_block() {
   _rd_eff color "$st"
   pal_resolve "$REPLY"
   hex="$REPLY"
+  if tile_get bare && [ "$REPLY" = 1 ]; then
+    pal_text "$text" "$hex"
+    [ -z "$REPLY" ] || REPLY="$REPLY#[default]"
+    return 0
+  fi
   tile_get plain
   plain="$REPLY"
   if [ "$variant" = narrow ] || [ "$RD_ICONS" = plain ]; then

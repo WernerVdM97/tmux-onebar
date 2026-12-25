@@ -8,7 +8,7 @@ All options are tmux user options (`set -g @onebar_...`). Anything under `@oneba
 | --- | --- | --- |
 | `@onebar_wrap` | `stack` | what happens below `@onebar_narrow_cols`, see below. Live. |
 | `@onebar_narrow_cols` | `80` | the narrow threshold in columns. Live. |
-| `@onebar_icons` | `nerd` | `plain` shows every tile's `plain` word instead of its glyph (at rebuild), and tabs use `@onebar_tab_icon_plain` (live). |
+| `@onebar_icons` | `nerd` | `plain` shows every tile's `plain` word instead of its glyph (at rebuild; a `bare` tile such as `vitals` keeps its own), and tabs use `@onebar_tab_icon_plain` (live). |
 | `@onebar_copy_mute` | `on` | `off` keeps the bar's colours in copy mode. Live. |
 | `@onebar_prompt_bar` | `on` | `off` gives tmux's own command prompt and messages back, see [Prompts and messages](#prompts-and-messages). At rebuild. |
 | `@onebar_strip_bg` | `bg_sunk` | the colour of the strip: the status background, the top row and the active tab body. A role, a hue or `#rrggbb`. At rebuild. |

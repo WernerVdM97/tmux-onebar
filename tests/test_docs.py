@@ -44,7 +44,7 @@ class DocsTest(unittest.TestCase):
   def test_every_key_the_parser_knows_is_documented(self):
     with open(os.path.join(ROOT, "docs", "tiles.md")) as f:
       text = f.read()
-    for key in "tile rank side icon color text plain when requires min_cols state job every click".split():
+    for key in "tile rank side icon color text plain bare when requires min_cols state job every click".split():
       self.assertRegex(text, r"(?m)^\| .*`%s`" % key, key)
 
   def test_every_option_the_code_reads_is_documented(self):

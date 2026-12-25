@@ -38,6 +38,7 @@ A tile of the same name in a later source replaces the earlier one, even if the 
 | `color` | a hue or role name for the icon block, default `accent`. Anything else is a parse error and the tile is skipped. |
 | `text` | tmux format for the text block. May hold `#()`, `#{E:@option}`, strftime codes such as `%H:%M` and [styles](#colours-in-the-text). |
 | `plain` | the narrow or no-Nerd-Font variant: shown in the icon block in place of the glyph. With no `plain`, the text goes inside the coloured block instead. |
+| `bare` | `1` draws `text` as it is, for a tile that makes several blocks of its own: no icon, no padding, no background, and the same text on a narrow client |
 | `when` | a tmux condition evaluated live; false hides the tile |
 | `requires` | a command that must be on PATH at rebuild; otherwise the tile is skipped with a reason |
 | `min_cols` | hide the tile below this client width (see `@onebar_wrap` in [options.md](options.md): `clip` ignores it) |
@@ -123,6 +124,19 @@ Clicks need tmux 3.4 or newer and `set -g mouse on`. On an older tmux the tile i
 | `session` | left | the session name and how many sessions there are (names starting with `_` are not counted). Red while the prefix is held. |
 | `os` | right | the distribution glyph and hostname. Detection is `@onebar_os_id`, published at each rebuild. |
 | `clock` | right | the time in the tile's colour (and the date, muted, from 130 columns), a sun glyph by day and a moon by night. The colon flashes when `status-interval` is `1`. |
-| `vitals` | top | cpu and load, memory, disk, throughput, latency and failed units. Off by default: `set -g @onebar_vitals on`. `bin/vitals` publishes the strip from the tile's job. |
+| `vitals` | top | one block each for cpu, memory, disk, throughput, latency, uptime and failed units, see [Vitals](#vitals). Off by default: `set -g @onebar_vitals on`. |
 
 Switch any of them off with `@onebar_<name> off`, or replace one by writing a tile of the same name.
+
+### Vitals
+
+The colour of an icon block is how the reading is doing: teal, green, yellow, orange, rose, red. From orange up the value is coloured too. Blue is a reading without a good or bad end, grey one that has not arrived yet.
+
+- cpu: the last 8 readings as a sparkline, then the percentage and the load average. tmux takes a reading each time it redraws the bar, so every `status-interval` seconds (15 by default) and at most every 2: `set -g status-interval 2` makes the row live.
+- memory and disk: a meter, the percentage and the amount used
+- throughput down and up, per second
+- latency to `ONEBAR_VITALS_PING_HOST`
+- uptime, yellow for the first hour after a boot
+- failed systemd units, a red block that is only there when there are some
+
+The strip sheds as the client narrows: load and amounts go below 140 columns, the meters below 120, throughput and uptime below 105. Most readings come from `/proc`, so macOS has only disk, latency and uptime. The icons are Nerd Font glyphs in every mode, `@onebar_icons plain` included, and the memory one needs Nerd Fonts 3.3 or newer.

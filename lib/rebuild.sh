@@ -114,6 +114,8 @@ ob_rebuild() {
   [ -n "$tab_cols" ] || rd_set @onebar_tab_narrow_cols "$TB_NARROW_COLS"
   [ -n "$(ob_opt @onebar_tab_name)" ] || rd_set @onebar_tab_name '#W'
   rd_set @onebar__top_tiles "$top_names"
+  # for bin/vitals, which draws its own text blocks
+  rd_set @onebar__text_bg "$RD_S1"
 
   rd_set @onebar_left "$left"
   rd_set @onebar_right "$right"

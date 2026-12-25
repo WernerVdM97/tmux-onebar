@@ -1,9 +1,10 @@
-# Host vitals: cpu and load, memory, disk, throughput, latency, failed units. Off by default;
-# turn it on with `set -g @onebar_vitals on`. bin/vitals publishes the strip in three width
-# tiers from the guarded job, and the text picks one by client width.
+# Host vitals, one block each: cpu and load, memory, disk, throughput, latency, uptime and failed
+# units. Off by default; turn it on with `set -g @onebar_vitals on`. bin/vitals publishes the
+# strip in four width tiers from the guarded job, and the text picks one by client width.
 tile=1
 rank=50
 side=top
-text=#{?#{e|>=:#{client_width},120},#{E:@onebar_vitals_full},#{?#{e|>=:#{client_width},100},#{E:@onebar_vitals_mid},#{E:@onebar_vitals_min}}}
+bare=1
+text=#{?#{e|>=:#{client_width},140},#{E:@onebar_vitals_full},#{?#{e|>=:#{client_width},120},#{E:@onebar_vitals_wide},#{?#{e|>=:#{client_width},105},#{E:@onebar_vitals_mid},#{E:@onebar_vitals_min}}}}
 job="$ONEBAR_ROOT/bin/vitals" --tick
 every=2

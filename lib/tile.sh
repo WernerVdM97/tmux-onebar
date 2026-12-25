@@ -12,7 +12,7 @@
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/palette.sh"
 
-TL_BASE_KEYS="rank side icon color text plain when requires min_cols state job every click"
+TL_BASE_KEYS="rank side icon color text plain bare when requires min_cols state job every click"
 # Keys that take a `.state` suffix, written `_state` in an @onebar_<name>_<key> override.
 TL_STATE_KEYS="icon color text"
 

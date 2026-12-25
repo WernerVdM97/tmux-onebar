@@ -75,6 +75,19 @@ class ShapeTest(RenderBase):
     self.build()
     self.assertEqual(self.right(), " " + block(BLUE, "A", ""))
 
+  def test_a_bare_tile_draws_its_own_blocks(self):
+    body = "bare=1\nicon=X\ncolor=green\ntext=#[fg=@on_accent,bg=@color] a #[default] #[bg=@red] b \n"
+    self.tile("demo", body)
+    self.build()
+    want = " #[fg=%s,bg=%s] a #[default] #[bg=%s] b#[default]" % (ON, GREEN, RED)
+    self.assertEqual(self.right(), want)
+    self.assertEqual(self.narrow(), want)
+
+  def test_only_bare_1_is_bare(self):
+    self.tile("demo", "bare=0\ntext=hi\n")
+    self.build()
+    self.assertEqual(self.right(), " " + block("", "", "hi"))
+
   def test_a_text_only_tile(self):
     self.tile("demo", "text=hi\n")
     self.build()

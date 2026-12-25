@@ -1,31 +1,53 @@
 #!/usr/bin/env bash
-# vitals: the host's own numbers (cpu and load, memory, disk, throughput, latency, failed
-# units) for the `vitals` tile on the top status row. Off by default: `set -g @onebar_vitals on`.
+# vitals: the host's own numbers (cpu and load, memory, disk, throughput, latency, uptime,
+# failed units) for the `vitals` tile on the top status row. Off by default:
+# `set -g @onebar_vitals on`.
 #
 # The strip is pre-rendered here, because #() output cannot carry tmux styles, and published
-# as three width tiers that the tile picks from by #{client_width}:
+# as four width tiers that the tile picks from by #{client_width}:
 #
-#   vitals --tick     compute once and publish @onebar_vitals_full, _mid and _min
+#   vitals --tick     compute once and publish @onebar_vitals_full, _wide, _mid and _min
 #   vitals            print the mid tier
-#   vitals --tier full|mid|min
+#   vitals --tier full|wide|mid|min
 #
-# Cost: reads /proc and runs df, plus a TTL-cached ping and one systemctl query on the full
-# tier. It runs from the tile's guarded job, never from a draw.
+# Cost: reads /proc and runs df, plus a TTL-cached ping and one systemctl query. It runs from
+# the tile's guarded job, never from a draw.
 set -uo pipefail
 
+# The state feeds a string that tmux expands, `#(...)` included, and /tmp is shared. So a folder
+# that is a link or someone else's is not used (the path below cannot exist), and every value read
+# back is checked.
 STATE_DIR="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/onebar-vitals"
+mkdir -p "$STATE_DIR" 2>/dev/null
+if [ -L "$STATE_DIR" ] || [ ! -O "$STATE_DIR" ]; then STATE_DIR=/dev/null/none; fi
+chmod 700 "$STATE_DIR" 2>/dev/null
 SAMPLE="$STATE_DIR/sample"
 PING_CACHE="$STATE_DIR/ping"
 PING_TTL=10
 PING_HOST=${ONEBAR_VITALS_PING_HOST:-1.1.1.1}
+PING_WAIT=1 DISK=/
+case $OSTYPE in
+  darwin*)
+    PING_WAIT=1000 # one second, which macOS counts in ms
+    [ ! -d /System/Volumes/Data ] || DISK=/System/Volumes/Data # / is the small sealed system volume
+    ;;
+esac
 
 # Glyphs as UTF-8 byte escapes: macOS ships bash 3.2, which has no \u in ANSI-C quoting.
-ICON_CPU=$'\xf3\xb0\x90\xb0'   # U+F0430
-ICON_MEM=$'\xf3\xb0\x8d\x9b'   # U+F035B
+ICON_CPU=$'\xf3\xb0\x8d\x9b'   # U+F035B, named `memory` but drawn as a processor
+ICON_MEM=$'\xee\xbf\x85'       # U+EFC5, a memory stick (Nerd Fonts 3.3)
 ICON_DISK=$'\xf3\xb0\x8b\x8a'  # U+F02CA
 ICON_NET=$'\xf3\xb0\x96\x9f'   # U+F059F, a globe: this measures the wire
 ICON_PING=$'\xf3\xb0\x94\x9b'  # U+F051B
+ICON_UP=$'\xf3\xb0\x90\xa5'    # U+F0425
 ICON_ALERT=$'\xf3\xb0\x80\xa6' # U+F0026
+DOWN=$'\xe2\x86\x93' UP=$'\xe2\x86\x91'
+
+# Arrays, not strings: under a C locale bash cuts a string by bytes.
+SPARK=($'\xe2\x96\x81' $'\xe2\x96\x82' $'\xe2\x96\x83' $'\xe2\x96\x84' $'\xe2\x96\x85' $'\xe2\x96\x86' $'\xe2\x96\x87' $'\xe2\x96\x88') # U+2581 to U+2588
+TUBE=(' ' $'\xe2\x96\x8f' $'\xe2\x96\x8e' $'\xe2\x96\x8d' $'\xe2\x96\x8c' $'\xe2\x96\x8b' $'\xe2\x96\x8a' $'\xe2\x96\x89' $'\xe2\x96\x88') # empty, then U+258F down to U+2588
+HISTORY=8 # cpu readings kept for the sparkline
+GAP=300   # seconds without a run after which they are dropped; tmux runs this once per status-interval
 
 # Colours come from the onebar palette by hue and role name. A palette that cannot be read
 # leaves the hex empty and tmux draws its default.
@@ -41,41 +63,80 @@ vitals_root() {
 ONEBAR_ROOT="$(vitals_root)"
 . "$ONEBAR_ROOT/lib/palette.sh"
 pal_load
-col() {
-  pal_resolve "$1" && printf '%s' "$REPLY"
+hue() { pal_resolve "$1" || REPLY=''; }
+hue on_accent; ON=$REPLY
+hue fg; FG=$REPLY
+hue fg_mute; MUTE=$REPLY
+hue surface_1; BODY=$REPLY; TRACK=$REPLY
+
+# The text blocks follow @onebar_text_bg, as the other tiles do. The track of a meter is one
+# surface up when it would vanish into them.
+surfaces() {
+  local v
+  v=$(ob_opt @onebar__text_bg)
+  [ -z "$v" ] || BODY=$v
+  if [ "$BODY" = "$TRACK" ]; then hue surface_2; TRACK=$REPLY; fi
 }
 
 # One ramp, thresholds per gauge: flat at the bottom, steep at the top. Values are integers
-# (percent, ms) so this compares without floats.
-#   0        t1       t2       t3       t4
+# (percent, ms) so this compares without floats. REPLY is the colour, HOT is 1 from orange up.
+#   0        t1/2     t1       t2       t3       t4
 #   teal     green    yellow   orange   rose     red
 ramp() {
-  if   [ "$1" -ge "$5" ]; then printf 'red'
-  elif [ "$1" -ge "$4" ]; then printf 'rose'
-  elif [ "$1" -ge "$3" ]; then printf 'orange'
-  elif [ "$1" -ge "$2" ]; then printf 'yellow'
-  elif [ "$1" -ge $(( $2 / 2 )) ]; then printf 'green'
-  else printf 'teal'
+  HOT=0
+  if   [ "$1" -ge "$5" ]; then HOT=1; hue red
+  elif [ "$1" -ge "$4" ]; then HOT=1; hue rose
+  elif [ "$1" -ge "$3" ]; then HOT=1; hue orange
+  elif [ "$1" -ge "$2" ]; then hue yellow
+  elif [ "$1" -ge $(( $2 / 2 )) ]; then hue green
+  else hue teal
   fi
 }
 
-# Worth lighting up? Orange and worse, so a calm box stays plain text with coloured icons.
-lit() { case $1 in orange|rose|red) printf 1 ;; *) printf 0 ;; esac; }
+# ── drawing ───────────────────────────────────────────────────────────────────
+# A reading is a tile like any other on the bar: a dark icon on the reading's colour, an
+# optional meter, then the value on the text block. These append to OUT rather than print,
+# because a subshell per piece adds up at one run every two seconds.
 
-# seg ICON MAIN USED HUE LIT: the icon in the ramp colour, the value, an optional muted
-# second value. A lit reading takes the ramp colour and bold. Every piece ends in a space.
-seg() {
-  local icon=$1 main=$2 used=$3 hue vf mf
-  hue=$(col "$4")
-  if [ "$5" = 1 ]; then
-    vf="#[fg=$hue]#[bold]"
-  else
-    vf="#[fg=$(col fg)]"
-  fi
-  mf="#[fg=$(col fg_mute)]"
-  printf '#[fg=%s]%s %s%s#[nobold]' "$hue" "$icon" "$vf" "$main"
-  [ -n "$used" ] && printf ' %s%s' "$mf" "$used"
-  printf ' '
+# tile ICON HEX: starts a tile, one strip cell after the last one
+tile() {
+  [ -z "$OUT" ] || OUT+='#[default] '
+  OUT+="#[fg=$ON,bg=$2] $1 "
+}
+
+text() { OUT+="#[fg=$1,bg=$BODY]$2"; } # HEX TEXT
+
+# value HEX HOT TEXT [SECOND]: the reading, and a muted amount behind it. A hot reading takes
+# the ramp colour and bold; a calm one is plain text, so the row stays quiet until it matters.
+value() {
+  if [ "$2" = 1 ]; then text "$1,bold" " $3#[nobold]"; else text "$FG" " $3"; fi
+  [ -z "${4:-}" ] || text "$MUTE" " $4"
+  OUT+=' '
+}
+
+# meter PCT CELLS HEX: a tube that fills out of the icon block, to an eighth of a cell
+meter() {
+  local left=$(( $1 * $2 * 8 / 100 )) i
+  if [ "$left" = 0 ] && [ "$1" -gt 0 ]; then left=1; fi
+  OUT+="#[fg=$3,bg=$TRACK]"
+  for (( i = 0; i < $2; i++ )); do
+    if [ "$left" -ge 8 ]; then OUT+=${TUBE[8]}; else OUT+=${TUBE[left]}; fi
+    left=$(( left > 8 ? left - 8 : 0 ))
+  done
+}
+
+# spark CELLS READING...: the latest cpu readings, newest on the right, each in its own colour
+spark() {
+  local cells=$1 v
+  shift
+  while [ $# -gt "$cells" ]; do shift; done
+  OUT+="#[bg=$TRACK]"
+  for (( v = $#; v < cells; v++ )); do OUT+=' '; done
+  for v; do
+    # shellcheck disable=SC2086  # a list
+    ramp "$v" $CPU_RAMP
+    OUT+="#[fg=$REPLY]${SPARK[v * 7 / 100]}"
+  done
 }
 
 # Every value sits in a fixed slot so a reading that moves from 9% to 100%, or
@@ -83,14 +144,9 @@ seg() {
 # arrived draws SKEL in the same slot: the row keeps its shape instead of
 # shedding a block and jumping.
 SKEL='--'
-slot() { printf '%*s' "$1" "$2"; }
-pct() { printf '%3d%%' "$1"; }
+slot() { printf -v "$1" '%*s' "$2" "$3"; } # VAR WIDTH TEXT, negative width aligns left
 
 # ── readings ──────────────────────────────────────────────────────────────────
-# 3 is a command, 0 is fine: a missing /proc entry must not abort the strip.
-mkdir -p "$STATE_DIR" 2>/dev/null
-chmod 700 "$STATE_DIR" 2>/dev/null
-
 # One reading of the counters: ts cpu_total cpu_idle rx tx on stdout. Rates need
 # the previous sample, and a stale one is still a usable average after a gap.
 read_sample() {
@@ -114,30 +170,56 @@ rate() { # PREV NOW SECONDS -> integer per second
   awk -v p="$1" -v n="$2" -v s="$3" 'BEGIN{ if (s <= 0 || n < p) { print 0; exit } printf "%d", (n - p) / s }'
 }
 
-# Compact byte rate, never wider than four cells: 0B, 976K, 1.4M.
+# Compact byte rate, never wider than four cells: 0B, 976K, 1.4M, 118M.
 rate_h() {
   awk -v v="$1" 'BEGIN{
+    m = v / 1048576
     if (v < 1000) printf "%dB", v
     else if (v < 10000) printf "%.1fK", v / 1024
     else if (v < 1000000) printf "%dK", v / 1024
-    else printf "%.0fM", v / 1048576
+    else if (m < 9.95) printf "%.1fM", m
+    else if (m < 999.5) printf "%.0fM", m
+    else if (m < 10188) printf "%.1fG", m / 1024
+    else printf "%.0fG", m / 1024
   }'
 }
 
-# Load average, never wider than four cells: 0.34, 12.3.
+# Load average, never wider than four cells: 0.34, 12.3, 128.
 load_h() {
-  awk -v v="$1" 'BEGIN{ if (v >= 10) printf "%.1f", v; else printf "%.2f", v }'
+  awk -v v="$1" 'BEGIN{ if (v >= 99.95) printf "%.0f", v; else if (v >= 10) printf "%.1f", v; else printf "%.2f", v }'
 }
 
-# Used space as one number, no total: 1.9G, 11G, 1.1T. The percentage is the
-# headline and this is the amount behind it.
+# Used space as one number, no total, never wider than four cells: 1.9G, 11G, 1.1T. The
+# percentage is the headline and this is the amount behind it.
 human_gb() {
   awk -v k="$1" 'BEGIN{
-    g = k / 1048576
-    if (g >= 1024) printf "%.1fT", g / 1024
-    else if (g >= 10) printf "%dG", g + 0.5
-    else printf "%.1fG", g
+    g = k / 1048576; u = "G"
+    if (g >= 999.5) { g /= 1024; u = "T" }
+    if (g < 9.95) printf "%.1f%s", g, u; else printf "%.0f%s", g, u
   }'
+}
+
+# Seconds since boot: /proc on Linux, the boot time on macOS.
+uptime_s() {
+  local v=''
+  if [ -r /proc/uptime ]; then
+    read -r v _ </proc/uptime
+    v=${v%%.*}
+  else
+    v=$(/usr/sbin/sysctl -n kern.boottime 2>/dev/null) # { sec = 1798000000, usec = 0 } Tue Dec 22 ...
+    v=${v#*sec = }
+    v=${v%%,*}
+    case $v in ''|*[!0-9]*) ;; *) v=$(( $(date +%s) - v )) ;; esac
+  fi
+  case $v in ''|*[!0-9]*) ;; *) printf '%s' "$v" ;; esac
+}
+
+# The largest whole unit: 45m, 23h, 12d.
+uptime_h() {
+  if   [ "$1" -ge 86400 ]; then REPLY=$(( $1 / 86400 ))d
+  elif [ "$1" -ge 3600 ]; then REPLY=$(( $1 / 3600 ))h
+  else REPLY=$(( $1 / 60 ))m
+  fi
 }
 
 # Latency is a real fork with a 1 s worst case, so it is cached and refreshed at
@@ -148,15 +230,16 @@ ping_ms() {
   now=$(date +%s)
   if [ -r "$PING_CACHE" ]; then
     read -r ts val <"$PING_CACHE" 2>/dev/null
-    case $ts in ''|*[!0-9]*) ts=0 ;; esac
-    if [ $(( now - ts )) -ge "$PING_TTL" ]; then val=''; fi
+    case $ts in ''|0*|*[!0-9]*) ts=0 ;; esac
+    case $val in x) ;; *[!0-9]*) val='' ;; esac
+    if [ "$ts" -gt "$now" ] || [ $(( now - ts )) -ge "$PING_TTL" ]; then val=''; fi
   fi
   if [ -z "$val" ]; then
-    val=$(ping -c1 -W1 -n "$PING_HOST" 2>/dev/null |
+    val=$(ping -c1 -W"$PING_WAIT" -n "$PING_HOST" 2>/dev/null |
       sed -n 's/.*time=\([0-9][0-9.]*\).*/\1/p' | head -1)
     val=${val%%.*}
     case $val in ''|*[!0-9]*) val=x ;; esac
-    printf '%s %s\n' "$now" "$val" >"$PING_CACHE.$$" 2>/dev/null &&
+    printf '%s %s\n' "$now" "$val" 2>/dev/null >"$PING_CACHE.$$" &&
       mv -f "$PING_CACHE.$$" "$PING_CACHE" 2>/dev/null
     rm -f "$PING_CACHE.$$" 2>/dev/null
   fi
@@ -164,20 +247,28 @@ ping_ms() {
 }
 
 collect() {
-  local prev_ts='' prev_ct='' prev_ci='' prev_rx='' prev_tx='' prev_cpu='' prev_rxh='' prev_txh=''
-  local now line ct ci rx tx dt mem_tot mem_avail iface
+  local prev_ts='' prev_ct='' prev_ci='' prev_rx='' prev_tx='' prev_cpu='' prev_rxh='' prev_txh='' prev_hist=''
+  local now line v ct ci rx tx dt mem_tot mem_avail iface
 
-  [ -r "$SAMPLE" ] && read -r prev_ts prev_ct prev_ci prev_rx prev_tx prev_cpu prev_rxh prev_txh <"$SAMPLE" 2>/dev/null
-  case $prev_cpu in -|'') prev_cpu='' ;; esac
-  case $prev_rxh in -|'') prev_rxh='' ;; esac
-  case $prev_txh in -|'') prev_txh='' ;; esac
+  [ -r "$SAMPLE" ] && read -r prev_ts prev_ct prev_ci prev_rx prev_tx prev_cpu prev_rxh prev_txh prev_hist <"$SAMPLE" 2>/dev/null
+  [ "$prev_cpu" != - ] || prev_cpu=''
+  case $prev_rxh in *[!0-9.BKMG]*) prev_rxh='' ;; esac
+  case $prev_txh in *[!0-9.BKMG]*) prev_txh='' ;; esac
+  # A damaged file must not stop every later run: start over, and keep only percentages.
+  case $prev_ts$prev_ct$prev_ci$prev_rx$prev_tx$prev_cpu in
+    0*|*[!0-9]*) prev_ts='' prev_ct='' prev_ci='' prev_rx='' prev_tx='' prev_cpu='' ;;
+  esac
+  line=$prev_hist prev_hist=''
+  for v in $line; do
+    case $v in [0-9]|[1-9][0-9]|100) prev_hist+=" $v" ;; esac
+  done
   now=$(date +%s)
 
-  if [ -n "$prev_ts" ] && [ $(( now - prev_ts )) -lt 1 ]; then
+  if [ "$prev_ts" = "$now" ]; then
     # Two draws inside one second (two clients, a refresh storm) have no window to
     # measure, so reuse the last one instead of drawing a skeleton that would
     # flicker for one interval.
-    cpu=$prev_cpu; rx_h=$prev_rxh; tx_h=$prev_txh
+    cpu=$prev_cpu; rx_h=$prev_rxh; tx_h=$prev_txh; hist=$prev_hist
   else
     line=$(read_sample)
     read -r now ct ci rx tx <<<"$line"
@@ -190,6 +281,11 @@ collect() {
     if [ "$dt" -gt 0 ] && [ "${prev_ct:-0}" -gt 0 ]; then
       cpu=$(cpu_pct "$prev_ct" "$prev_ci" "$ct" "$ci")
     fi
+    [ "$dt" -le "$GAP" ] || prev_hist='' # the tile was off, so those readings are not recent
+    # shellcheck disable=SC2086  # a list of numbers
+    set -- $prev_hist $cpu
+    [ $# -le "$HISTORY" ] || shift $(( $# - HISTORY ))
+    hist=$*
     rx_h='' tx_h=''
     iface=$(awk '$2=="00000000"{print $1; exit}' /proc/net/route 2>/dev/null)
     if [ "$dt" -gt 0 ] && [ -n "$iface" ]; then
@@ -201,8 +297,9 @@ collect() {
     # the readings derived from this one, so a same-second draw can repeat them.
     # A reading that did not arrive is written as `-`: an empty field would
     # collapse the spacing and shift every field after it.
-    printf '%s %s %s %s %s %s %s %s\n' \
-      "$now" "$ct" "$ci" "$rx" "$tx" "${cpu:--}" "${rx_h:--}" "${tx_h:--}" >"$SAMPLE.$$" 2>/dev/null &&
+    # The cpu history comes last, because it holds any number of fields.
+    printf '%s %s %s %s %s %s %s %s %s\n' \
+      "$now" "$ct" "$ci" "$rx" "$tx" "${cpu:--}" "${rx_h:--}" "${tx_h:--}" "$hist" 2>/dev/null >"$SAMPLE.$$" &&
       mv -f "$SAMPLE.$$" "$SAMPLE" 2>/dev/null
     rm -f "$SAMPLE.$$" 2>/dev/null
   fi
@@ -219,7 +316,7 @@ collect() {
 
   disk_pct='' disk_used=''
   read -r disk_pct disk_used <<EOF
-$(df -Pk / 2>/dev/null | awk 'NR==2{gsub("%","",$5); printf "%d %d\n", $5, $3; exit}')
+$(df -Pk "$DISK" 2>/dev/null | awk 'NR==2{gsub("%","",$5); printf "%d %d\n", $5, $3; exit}')
 EOF
   case ${disk_pct:-x} in ''|*[!0-9]*) disk_pct='' ;; esac
   if [ -n "${disk_used:-}" ]; then
@@ -229,7 +326,10 @@ EOF
   # The load average rides along with cpu as a muted value, so it needs no ramp
   # of its own and no core count.
   ld=$(awk '{print $1; exit}' /proc/loadavg 2>/dev/null)
-  case ${ld:-x} in ''|*[!0-9.]*) ld='' ;; esac
+  case ${ld:-x} in ''|*[!0-9.]*) ld='' ;; *) ld=$(load_h "$ld") ;; esac
+
+  ms=$(ping_ms)
+  up=$(uptime_s)
 
   n_fail=0
   if command -v systemctl >/dev/null 2>&1; then
@@ -238,95 +338,115 @@ EOF
   case ${n_fail:-x} in ''|*[!0-9]*) n_fail=0 ;; esac
 }
 
-# Assembly
-# Thresholds per gauge, on the same ramp:
-#   cpu   25 50 75 90      a 2-core box at 90% is nearly saturated
-#   mem   50 70 85 95      the OOM killer starts to matter at the top
-#   disk  70 85 92 97      full is the one failure a server does not recover from
-#   load  (x100 per core) 50 100 200 400
-#   ping  30 80 150 300 ms, worse as it climbs
-#
-# Order: cpu, memory, disk, throughput, latency, load. Percentage first on memory
-# and disk, the amount behind it muted; totals are not shown, they never change
-# and the bar is not the place to learn them. No mode cap, no uptime, no container
-# count: each one cost a block and said nothing you act on.
+# ── assembly ──────────────────────────────────────────────────────────────────
+# Thresholds per gauge, on the same ramp.
+CPU_RAMP='25 50 75 90'    # a 2-core box at 90% is nearly saturated
+MEM_RAMP='50 70 85 95'    # the OOM killer starts to matter at the top
+DISK_RAMP='70 85 92 97'   # full is the one failure a server does not recover from
+PING_RAMP='30 80 150 300' # ms, worse as it climbs
+REBOOTED=3600             # an uptime below this many seconds is worth noticing
+
+# gauge spark|meter ICON CELLS PCT SECOND RAMP...: a percentage behind its meter (0 cells for
+# none), and the amount behind it (empty for none, a space for a blank that keeps the slot).
+gauge() {
+  local kind=$1 icon=$2 cells=$3 pct=$4 second=$5 hex=$MUTE hot=0 v=$SKEL
+  shift 5
+  if [ -n "$pct" ]; then
+    ramp "$pct" "$@"
+    hex=$REPLY hot=$HOT v=$pct%
+  fi
+  tile "$icon" "$hex"
+  if [ "$cells" = 0 ]; then :
+  elif [ "$kind" = spark ]; then
+    # shellcheck disable=SC2086
+    spark "$cells" $hist
+  else
+    meter "${pct:-0}" "$cells" "$hex"
+  fi
+  slot v 4 "$v"
+  [ -z "$second" ] || slot second 4 "$second"
+  value "$hex" "$hot" "$v" "$second"
+}
+
+# Order: cpu, memory, disk, throughput, latency, uptime, failed units. The meters go first when
+# room runs out, then throughput and uptime. Totals are not shown: they never change. OUT is the
+# strip. Failed units add 6 to the widths below, an uptime of 100 days adds 1.
+# shellcheck disable=SC2086  # the ramps are lists
 build() {
-  local tier=$1 out='' c ms
+  local spark=0 meter=0 more=0 wire=1 blue hex v
+  OUT=''
+  case $1 in
+    full) spark=8 meter=6 more=1 ;; # 101 cells
+    wide) spark=6 meter=4 ;;        # 80
+    mid) ;;                         # 66
+    min) wire=0 ;;                  # 40
+  esac
+  hue blue; blue=$REPLY
 
-  # cpu, with the load average as its muted second value: both are "how busy",
-  # and one block reads faster than two. 4 cells each, always. A box with no
-  # /proc/stat (macOS) or a first tick after a reboot has no reading, so it draws
-  # the skeleton in the same slots.
-  if [ -n "${cpu:-}" ]; then
-    c=$(ramp "$cpu" 25 50 75 90)
-    if [ "$tier" = full ] && [ -n "${ld:-}" ]; then
-      out+="$(seg "$ICON_CPU" "$(pct "$cpu")" "$(slot 4 "$(load_h "$ld")")" "$c" "$(lit "$c")")"
-    else
-      out+="$(seg "$ICON_CPU" "$(pct "$cpu")" '' "$c" "$(lit "$c")")"
-    fi
+  # The load average is cpu's second value: both are "how busy", and one block reads faster
+  # than two.
+  v='' ; [ "$more" = 0 ] || v=${ld:- }
+  gauge spark "$ICON_CPU" "$spark" "${cpu:-}" "$v" $CPU_RAMP
+  v='' ; [ "$more" = 0 ] || v=${mem_used:- }
+  gauge meter "$ICON_MEM" "$meter" "${mem_pct:-}" "$v" $MEM_RAMP
+  v='' ; [ "$more" = 0 ] || v=${disk_used:- }
+  gauge meter "$ICON_DISK" "$meter" "${disk_pct:-}" "$v" $DISK_RAMP
+
+  # Throughput has no good end, so no ramp: blue, a colour the ramp does not use.
+  if [ "$wire" = 1 ]; then
+    if [ -n "${rx_h:-}" ]; then hex=$blue; else hex=$MUTE; fi
+    tile "$ICON_NET" "$hex"
+    slot v -4 "${rx_h:-$SKEL}"; text "$hex" " $DOWN"; text "$FG" "$v"
+    slot v -4 "${tx_h:-$SKEL}"; text "$hex" " $UP"; text "$FG" "$v "
+  fi
+
+  # Latency survives every tier: the one reading that says whether the box is reachable at all.
+  if [ -n "${ms:-}" ]; then
+    ramp "$ms" $PING_RAMP
+    v=${ms}ms
   else
-    out+="$(seg "$ICON_CPU" "$(slot 4 "$SKEL")" '' fg_mute 0)"
+    REPLY=$MUTE HOT=0 v=$SKEL
+  fi
+  tile "$ICON_PING" "$REPLY"
+  slot v -5 "$v"
+  value "$REPLY" "$HOT" "$v"
+
+  # Yellow says the box came back within the hour, which is news if you did not do it.
+  if [ "$wire" = 1 ] && [ -n "${up:-}" ]; then
+    v=$blue
+    [ "$up" -ge "$REBOOTED" ] || { hue yellow; v=$REPLY; }
+    tile "$ICON_UP" "$v"
+    uptime_h "$up"
+    slot REPLY -3 "$REPLY"
+    value "$v" 0 "$REPLY"
   fi
 
-  if [ -n "${mem_pct:-}" ]; then
-    c=$(ramp "$mem_pct" 50 70 85 95)
-    out+="$(seg "$ICON_MEM" "$(pct "$mem_pct")" "$(slot 4 "$mem_used")" "$c" "$(lit "$c")")"
-  else
-    out+="$(seg "$ICON_MEM" "$(slot 4 "$SKEL")" "$(slot 4 "$SKEL")" fg_mute 0)"
+  # A failed unit is the only alarm on this row: a solid block in every tier, and nothing when
+  # there is nothing wrong.
+  if [ "${n_fail:-0}" -gt 0 ]; then
+    hue red
+    tile "$ICON_ALERT" "$REPLY"
+    OUT+="#[bold]$n_fail "
   fi
-
-  if [ -n "${disk_pct:-}" ]; then
-    c=$(ramp "$disk_pct" 70 85 92 97)
-    out+="$(seg "$ICON_DISK" "$(pct "$disk_pct")" "$(slot 4 "$disk_used")" "$c" "$(lit "$c")")"
-  else
-    out+="$(seg "$ICON_DISK" "$(slot 4 "$SKEL")" "$(slot 4 "$SKEL")" fg_mute 0)"
-  fi
-
-  # Throughput has no good end, so no ramp: the icon sits at rest and both rates
-  # are plain. Four cells each, so the block never changes width.
-  if [ "$tier" != min ]; then
-    if [ -n "${rx_h:-}" ]; then
-      out+="$(seg "$ICON_NET" "$(slot 4 "$rx_h")" "$(slot 4 "$tx_h")" teal 0)"
-    else
-      out+="$(seg "$ICON_NET" "$(slot 4 "$SKEL")" "$(slot 4 "$SKEL")" fg_mute 0)"
-    fi
-  fi
-
-  # Latency survives every tier: five cells, and the one reading that says
-  # whether the box is reachable at all.
-  ms=$(ping_ms)
-  if [ -n "$ms" ]; then
-    c=$(ramp "$ms" 30 80 150 300)
-    out+="$(seg "$ICON_PING" "$(slot 5 "${ms}ms")" '' "$c" "$(lit "$c")")"
-  else
-    out+="$(seg "$ICON_PING" "$(slot 5 "$SKEL")" '' fg_mute 0)"
-  fi
-
-  # A failed unit is the only alarm left on this row, and it renders nothing
-  # when there is nothing wrong.
-  if [ "$tier" = full ] && [ "$n_fail" -gt 0 ]; then
-    out+="$(seg "$ICON_ALERT" "$n_fail" '' red 1)"
-  fi
-
-  printf '%s' "$out"
 }
 
 publish() {
   command -v tmux >/dev/null 2>&1 || return 0
   tmux show -g >/dev/null 2>&1 || return 0
-  local full mid min
-  full=$(build full); mid=$(build mid); min=$(build min)
-  # the bar goes through strftime, where macOS drops a lone %
-  full=${full//\%/%%}; mid=${mid//\%/%%}; min=${min//\%/%%}
-  tmux set -g @onebar_vitals_full "$full" ';' \
-        set -g @onebar_vitals_mid "$mid" ';' \
-        set -g @onebar_vitals_min "$min" >/dev/null 2>&1 || return 0
+  local tier args=()
+  for tier in full wide mid min; do
+    build "$tier"
+    [ ${#args[@]} = 0 ] || args+=(';')
+    # the bar goes through strftime, where macOS drops a lone %
+    args+=(set -g "@onebar_vitals_$tier" "${OUT//\%/%%}")
+  done
+  tmux "${args[@]}" >/dev/null 2>&1 || return 0
 }
 
 case "${1:-}" in
-  --tick) collect; publish ;;
-  --tier) collect; build "${2:-mid}" ;;
-  -h|--help) printf 'usage: vitals [--tick | --tier full|mid|min]\n' ;;
-  '') collect; build mid ;;
+  --tick) collect; surfaces; publish ;;
+  --tier) collect; surfaces; build "${2:-mid}"; printf '%s' "$OUT" ;;
+  -h|--help) printf 'usage: vitals [--tick | --tier full|wide|mid|min]\n' ;;
+  '') collect; surfaces; build mid; printf '%s' "$OUT" ;;
   *) echo "vitals: unknown option $1" >&2; exit 2 ;;
 esac
