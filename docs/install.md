@@ -83,3 +83,15 @@ onebar doctor
 ```
 
 prints the tmux version against the minimum, the palette source, the tiles loaded and skipped (with the reason), whether tiles can be clicked and any foreign jobs kept.
+
+## Run the tests
+
+`python3 -m unittest discover -s tests -t .` runs the suite, as CI does. `python3 tests/run.py` runs the same tests in a fraction of the time: one process per test file, several at once. Add names to run only the files, classes or tests that contain them. A check that compares the end of the suite with its start sees only its own file here; `discover` covers the whole run.
+
+| Setting | Meaning | Default |
+| --- | --- | --- |
+| `-j N` or `TEST_JOBS` | test files at once, never more than there are slots | one per core, at most 6 |
+| `TEST_SLOTS=N` or `auto` | share N slots with every other run of yours on the machine; `auto` is one per core, at most 6 | off |
+| `TEST_SLOTS_DIR` | the folder with the slots | `/tmp/test-slots-<uid>` |
+
+`TEST_SLOTS` helps when several test runs go on at once, in this project or in others: together they never run more test files than there are slots, and they take turns. Use the same number everywhere, as `auto` does: a run with fewer slots can hold up one with more. Any tool can join, the rules are at the top of `tests/run.py`.
