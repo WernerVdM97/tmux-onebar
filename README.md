@@ -142,7 +142,6 @@ No Nerd Font? `@onebar_icons plain` swaps the glyphs for words.
 | | |
 | --- | --- |
 | 👾 [swarmdeck](https://github.com/WernerVdM97/swarmdeck) | the dashboard for your agents; its tile and tab icons appear on their own |
-| 🧢 [nocap](https://github.com/WernerVdM97/nocap) | the Claude Code statusline, in the same colours |
 | 🎨 [hue-maxxing](https://github.com/WernerVdM97/hue-maxxing) | one theme for all of it; `huemax set nord` and the bar follows |
 
 ## Docs
